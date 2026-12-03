@@ -114,7 +114,13 @@ async function sendMenuWithMedia(sock, message, from, menuText) {
     const buffer = await fs.readFile(media.path);
     const isVideo = media.extension === 'mp4' || media.extension === 'gif';
     const payload = isVideo
-      ? { video: buffer, caption: menuText, gifPlayback: true, mimetype: 'video/mp4' }
+      ? {
+          video: buffer,
+          caption: menuText,
+          // gifPlayback transforma o MP4 em GIF e remove a faixa de áudio.
+          gifPlayback: media.extension === 'gif',
+          mimetype: media.extension === 'gif' ? 'image/gif' : 'video/mp4'
+        }
       : { image: buffer, caption: menuText, mimetype: media.extension === 'png' ? 'image/png' : 'image/jpeg' };
     return sock.sendMessage(from, payload, { quoted: message });
   } catch (error) {

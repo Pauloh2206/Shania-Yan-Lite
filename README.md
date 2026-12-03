@@ -48,7 +48,7 @@ Cada grupo controla sua própria preferência no arquivo `dados/database/lite-gr
 
 No privado, funcionam `menu`, `ping`, menus, stickers normais, stickers com som, conversão/renomeação de stickers e `atualizar sim`. Comandos de administração e configurações continuam exclusivos de grupos.
 
-Os menus são enviados com o banner salvo em `dados/midias/`. O bot prioriza `menu.mp4`/GIF e depois usa uma imagem (`menu.jpg`, `menu.jpeg` ou `menu.png`). Para trocar, responda à mídia desejada com `fotomenu`; também são aceitos os aliases `bannermenu` e `setbannermenu`. A alteração exige o dono principal e vale para os menus principal, grupo, moderação, figurinhas e configuração.
+Os menus são enviados com o banner salvo em `dados/midias/`. O bot prioriza `menu.mp4`/GIF e depois usa uma imagem (`menu.jpg`, `menu.jpeg` ou `menu.png`). Vídeos MP4 são enviados como vídeo normal para preservar o áudio; o modo GIF é usado somente para arquivos GIF, que não possuem faixa de som. Para trocar, responda à mídia desejada com `fotomenu`; também são aceitos os aliases `bannermenu` e `setbannermenu`. A alteração exige o dono principal e vale para os menus principal, grupo, moderação, figurinhas e configuração.
 
 O comando `play` usa o mesmo sistema do bot original: pesquisa com `yt-search` e baixa o áudio com `yt-dlp` e `ffmpeg`. No Termux, instale com `pkg install python ffmpeg && pip install -U yt-dlp`. O comando funciona em grupos e no privado.
 
