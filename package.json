@@ -1,45 +1,42 @@
 {
- "name": "Shania-Yan-Bot",
- "version": "57",
- "description": "Bot de whatsapp modificado por Paulo (criador base hiudy)",
- "type": "module",
- "main": "dados/src/connect.js",
- "scripts": {
-  "start": "node -r dotenv/config dados/src/.scripts/start.js",
-  "dev": "nodemon -r dotenv/config dados/src/.scripts/start.js",
-  "config": "node dados/src/.scripts/config.js",
-  "config:install": "node dados/src/.scripts/config.js --install",
-  "update": "node dados/src/.scripts/update.js"
- },
- "repository": {
-  "type": "git",
-  "url": "git+https://github.com/Pauloh2206/Shania-Yan-BotV2.git"
- },
- "homepage": "https://cognima.com.br",
- "author": "Paulo",
- "license": "ISC",
- "dependencies": {
-  "@google/genai": "^1.31.0",
-  "@google/generative-ai": "^0.21.0",
-  "@hapi/boom": "^10.0.1",
-  "axios": "^1.13.2",
-  "dotenv": "^17.2.3",
-  "fluent-ffmpeg": "^2.1.3",
-  "jimp": "^0.16.13",
-  "linkedom": "^0.18.12",
-  "node-cache": "^5.1.2",
-  "node-cron": "^4.2.1",
-  "node-webpmux": "^3.2.1",
-  "pino": "^10.1.0",
-  "qrcode-terminal": "^0.12.0",
-  "@whiskeysockets/baileys": "6.7.24",
-  "yt-search": "^2.12.1"
- },
- "devDependencies": {
-  "nodemon": "^3.1.4"
- },
- "engines": {
-  "node": ">=20.0.0",
-  "npm": ">=9.0.0"
- }
+  "name": "shania-yan-lite",
+  "version": "1.0.0",
+  "description": "Shania Yan Lite — bot WhatsApp para gerenciamento e moderação de grupos",
+  "type": "module",
+  "main": "dados/src/connect.js",
+  "scripts": {
+    "start": "node -r dotenv/config dados/src/.scripts/start.js",
+    "dev": "nodemon -r dotenv/config dados/src/.scripts/start.js",
+    "config": "node dados/src/.scripts/config.js",
+    "config:install": "node dados/src/.scripts/config.js --install"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pauloh2206/Shania-Yan-Lite.git"
+  },
+  "homepage": "https://cognima.com.br",
+  "author": "Paulo",
+  "license": "ISC",
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "axios": "^1.13.2",
+    "dotenv": "^17.2.3",
+    "node-cache": "^5.1.2",
+    "node-cron": "^4.2.1",
+    "pino": "^10.1.0",
+    "qrcode-terminal": "^0.12.0",
+    "@whiskeysockets/baileys": "6.7.24"
+  },
+  "overrides": {
+    "@whiskeysockets/baileys": {
+      "libsignal": "npm:libsignal@6.0.0"
+    }
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=9.0.0"
+  }
 }

@@ -1,0 +1,51 @@
+# Shania Yan Lite
+
+Versão Lite da Shania Yan focada em gerenciamento e moderação de grupos. O sistema original de inicialização, QR Code, código de pareamento, autenticação, reconexão e eventos do Baileys foi preservado.
+
+## Requisitos
+
+- Node.js 20 ou superior
+- npm 9 ou superior
+- WhatsApp para vincular o bot
+
+## Instalação
+
+```bash
+git clone https://github.com/Pauloh2206/Shania-Yan-Lite.git
+cd Shania-Yan-Lite
+npm install
+npm start
+```
+
+Na primeira execução, o inicializador original cria/configura `dados/src/config.json` e pergunta o método de conexão. Se a sessão em `dados/database/qr-code/` existir, o sistema original reutiliza a autenticação sem perguntar novamente.
+
+## Comandos Lite
+
+Prefixo padrão: `/`.
+
+- Informações: `menu`, `ping`, `idgrupo`, `infogrupo`, `admins`, `linkgrupo`, `regras`
+- Moderação: `ban`, `kick`, `promover`, `demover`, `add`, `mute`, `desmute`, `tagall`, `hidetag`, `fechar`, `abrir`
+- Proteções: `antilink`, `antiflood`, `antispam`
+- Configuração por grupo: `welcome`, `goodbye`, `setwelcome`, `setgoodbye`, `setregras`, `setprefix`, `resetgrupo`
+
+Ações de moderação e configuração exigem administrador do grupo. Para selecionar alguém, mencione a pessoa, responda à mensagem dela ou informe o número com DDI.
+
+## Desenvolvimento
+
+```bash
+npm run dev
+```
+
+O núcleo Lite fica em `dados/src/index.js`. O arquivo `dados/src/connect.js` e o inicializador `dados/src/.scripts/start.js` permanecem baseados na versão original para não alterar o fluxo de conexão.
+
+## Sessão e dados locais
+
+- Sessão WhatsApp: `dados/database/qr-code/`
+- Configuração: `dados/src/config.json`
+- Configurações Lite dos grupos: `dados/database/lite-groups.json`
+
+Não publique a sessão ou o arquivo de configuração. Para trocar a conta conectada, remova somente `dados/database/qr-code/` e execute `npm start`.
+
+## Aviso
+
+Use o bot somente em grupos autorizados. O projeto depende das regras e da disponibilidade do WhatsApp.

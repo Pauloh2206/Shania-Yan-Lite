@@ -1,0 +1,11 @@
+node_modules/
+.env
+npm-debug.log*
+.DS_Store
+
+dados/database/
+dados/logs/
+dados/src/config.json
+logs/
+temp/
+cache/
