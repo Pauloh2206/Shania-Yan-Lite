@@ -18,7 +18,23 @@ try {
 const recentMessages = new Map();
 const normalize = (jid = '') => jid.replace(/:\d+@/, '@').replace(/\D/g, '');
 const baseJid = (jid = '') => jid.split(':')[0];
-const isOwner = (jid = '') => normalize(jid) === normalize(config.numerodono);
+function isOwner(jid = '') {
+  let ownerConfig = config;
+  try {
+    // O connect.js grava lidowner depois que o módulo Lite é carregado.
+    // Ler o arquivo aqui mantém a permissão sincronizada sem alterar a conexão.
+    ownerConfig = { ...config, ...JSON.parse(fsSync.readFileSync(configPath, 'utf8')) };
+  } catch {}
+  const candidate = String(jid || '').split(':')[0];
+  const configuredNumber = String(ownerConfig.numerodono || '').replace(/\D/g, '');
+  const candidateNumber = normalize(candidate);
+  if (configuredNumber && candidateNumber === configuredNumber) return true;
+
+  const configuredLid = String(ownerConfig.lidowner || '').split(':')[0];
+  if (!configuredLid) return false;
+  return candidate === configuredLid
+    || candidate.split('@')[0] === configuredLid.split('@')[0];
+}
 const mention = (jid = '') => `@${jid.split('@')[0].split(':')[0]}`;
 
 function unwrapMessage(message = {}) {
