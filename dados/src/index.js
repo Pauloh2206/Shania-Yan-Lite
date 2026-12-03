@@ -239,37 +239,115 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     return send(sock, from, '✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.');
   }
 
-  await send(sock, from, '🚀 *ATUALIZAÇÃO INICIADA*\n\nO backup será criado e a versão mais recente será baixada do GitHub. O bot poderá ficar indisponível durante o processo.');
+  await send(sock, from, '🚀 *INICIANDO ATUALIZAÇÃO...*\n\n⏸️ Pausando o processamento de mensagens...');
+  let messageQueueModule;
+  try {
+    messageQueueModule = await import('./connect.js');
+    messageQueueModule.messageQueue?.stopProcessing?.();
+    await send(sock, from, '✅ Processamento pausado.\n\n🔄 Iniciando o script de atualização...');
+  } catch (error) {
+    console.warn(`⚠️ Não foi possível pausar a fila de mensagens: ${error.message}`);
+  }
+
   const restartNoticePath = path.join(process.cwd(), 'dados', 'database', 'restart-pending.json');
   try {
     await fs.mkdir(path.dirname(restartNoticePath), { recursive: true });
-    await fs.writeFile(restartNoticePath, JSON.stringify({ chatId: from, requestedAt: new Date().toISOString() }));
+    await fs.writeFile(restartNoticePath, JSON.stringify({
+      chatId: from,
+      requestedBy: message.key?.participant || from,
+      requestedAt: new Date().toISOString()
+    }, null, 2));
   } catch (error) {
     console.warn(`⚠️ Não foi possível preparar a confirmação de reinício: ${error.message}`);
   }
 
   updateProcess = spawn(process.execPath, [updateScriptPath], {
     cwd: process.cwd(),
-    // Usa a mesma saída do npm run update para mostrar backup, clone e erros.
-    stdio: 'inherit',
-    env: { ...process.env, FORCE_COLOR: '1' }
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, FORCE_COLOR: '1' },
+    detached: false
   });
+
+  const progressSent = new Set();
+  updateProcess.stdout.on('data', (data) => {
+    const output = data.toString();
+    process.stdout.write(output);
+    const progressMessages = [
+      ['Verificando requisitos', '🔍 Verificando requisitos do sistema...'],
+      ['Criando backup', '📁 Criando backup dos arquivos importantes...'],
+      ['Backup salvo', '✅ Backup criado com sucesso!'],
+      ['Baixando a versão', '📥 Baixando atualização do GitHub...'],
+      ['Download concluído', '✅ Download concluído.\n\n🧹 Limpando arquivos antigos...'],
+      ['Limpeza concluída', '✅ Limpeza concluída.\n\n🚀 Aplicando atualização...'],
+      ['Atualização aplicada', '✅ Atualização aplicada.\n\n📂 Restaurando dados preservados...'],
+      ['Backup restaurado', '✅ Dados restaurados.\n\n📦 Verificando dependências...'],
+      ['Instalando dependências', '📦 Instalando/verificando dependências...'],
+      ['Dependências instaladas', '✅ Dependências instaladas com sucesso!']
+    ];
+    for (const [trigger, text] of progressMessages) {
+      if (output.includes(trigger) && !progressSent.has(trigger)) {
+        progressSent.add(trigger);
+        send(sock, from, text).catch((error) => console.warn(`⚠️ Falha ao enviar progresso da atualização: ${error.message}`));
+      }
+    }
+  });
+  updateProcess.stderr.on('data', (data) => process.stderr.write(data));
 
   updateProcess.once('error', async (error) => {
     updateProcess = null;
     try { await fs.rm(restartNoticePath, { force: true }); } catch {}
+    messageQueueModule?.messageQueue?.resume?.();
     await send(sock, from, `❌ Não foi possível iniciar a atualização: ${error.message}`);
   });
 
   updateProcess.once('close', async (code) => {
     updateProcess = null;
     if (code === 0) {
-      // O launcher start.js detecta a saída e inicia o código recém-atualizado.
-      process.exit(0);
+      await send(sock, from, '✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 O bot foi atualizado.\n\n🔄 Reiniciando automaticamente em 3 segundos...');
+      setTimeout(async () => {
+        await send(sock, from, '🔄 Reiniciando agora...').catch(() => {});
+        setTimeout(() => process.exit(0), 1000);
+      }, 3000);
+      return;
     }
     try { await fs.rm(restartNoticePath, { force: true }); } catch {}
+    messageQueueModule?.messageQueue?.resume?.();
     await send(sock, from, `❌ A atualização não foi concluída. Verifique os detalhes no terminal (código ${code ?? 'desconhecido'}).`);
   });
+
+  setTimeout(async () => {
+    if (updateProcess && !updateProcess.killed) {
+      updateProcess.kill('SIGTERM');
+      try { await fs.rm(restartNoticePath, { force: true }); } catch {}
+      messageQueueModule?.messageQueue?.resume?.();
+      await send(sock, from, '⏱️ A atualização excedeu o limite de 15 minutos e foi cancelada.');
+    }
+  }, 15 * 60 * 1000).unref?.();
+}
+
+async function runBotRestart(sock, message, from) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode reiniciar o bot.');
+  }
+  try {
+    await send(sock, from, '🔄 Reiniciando... Avisarei quando voltar.');
+    const restartNoticePath = path.join(process.cwd(), 'dados', 'database', 'restart-pending.json');
+    await fs.mkdir(path.dirname(restartNoticePath), { recursive: true });
+    await fs.writeFile(restartNoticePath, JSON.stringify({
+      chatId: from,
+      requestedBy: message.key?.participant || from,
+      requestedAt: new Date().toISOString()
+    }, null, 2));
+    const messageQueueModule = await import('./connect.js');
+    messageQueueModule.messageQueue?.stopProcessing?.();
+    setTimeout(() => {
+      console.log('[RESTART] Reiniciando bot via comando...');
+      process.exit(0);
+    }, 2000);
+  } catch (error) {
+    console.error('Erro no comando reiniciar:', error);
+    await send(sock, from, `❌ Erro ao tentar reiniciar: ${error.message}`);
+  }
 }
 
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
@@ -313,6 +391,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
 
   switch (command) {
+    case 'reiniciar':
+    case 'restart':
+    case 'reboot':
+      return runBotRestart(sock, message, from);
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
@@ -401,6 +483,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 
 async function privateCommandHandler(sock, message, from, command, args, prefix) {
   switch (command) {
+    case 'reiniciar':
+    case 'restart':
+    case 'reboot':
+      return runBotRestart(sock, message, from);
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
