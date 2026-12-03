@@ -1,13 +1,14 @@
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
-import { exec } from 'child_process';
+import { exec, execFile } from 'child_process';
 import os from 'os';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import { REPO_URL, getVersionStatus, getGitSha, writeUpdateState } from '../utils/version.js';
 
 const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -545,6 +546,14 @@ try {
 }
 }
 
+async function applySCSAfterUpdate() {
+ const patchFile = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
+ if (!fsSync.existsSync(patchFile)) throw new Error('scs-wa-proto-patch.mjs não encontrado após a atualização');
+ printMessage('🔊 Aplicando patch SCS antes do reinício...');
+ await execFileAsync(process.execPath, [patchFile, '--apply'], { cwd: process.cwd() });
+ printMessage('✅ Patch SCS preparado para a próxima inicialização.');
+}
+
 // --- FUNÇÃO cleanupTempDir (SUA FUNÇÃO DE LIMPEZA DE TEMP) ---
 async function cleanupTempDir() {
 printMessage('🧹 Limpando diretório temporário de download...');
@@ -612,7 +621,10 @@ try {
  // 6. INSTALAR DEPENDÊNCIAS
  await installDependencies(dependencyCheckResult);
 
- // 7. LIMPEZA FINAL: Remove o temporário
+ // 7. Preparar o patch antes de encerrar; o launcher também reaplica na volta.
+ await applySCSAfterUpdate();
+
+ // 8. LIMPEZA FINAL: Remove o temporário
  await cleanupTempDir();
 
  printMessage('🧹 Removendo backup temporário de sucesso...');

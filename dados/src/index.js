@@ -13,6 +13,7 @@ import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './
 import { getVersionStatus } from './utils/version.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
+const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
 let config = { nomedono: '', numerodono: '', nomebot: 'Shania Yan Lite', prefixo: '/' };
 try {
   config = { ...config, ...JSON.parse(await fs.readFile(configPath, 'utf8')) };
@@ -81,6 +82,20 @@ function targetFromMessage(message, args = []) {
 
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
+}
+
+async function applySCSBeforeRestart() {
+  await new Promise((resolve, reject) => {
+    const patchProcess = spawn(process.execPath, [scsPatchPath, '--apply'], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      env: process.env
+    });
+    patchProcess.once('error', reject);
+    patchProcess.once('close', code => code === 0
+      ? resolve()
+      : reject(new Error(`patcher encerrou com código ${code}`)));
+  });
 }
 
 function unwrapQuoted(message) {
@@ -495,6 +510,7 @@ async function runBotRestart(sock, message, from) {
     }, null, 2));
     const messageQueueModule = await import('./connect.js');
     messageQueueModule.messageQueue?.stopProcessing?.();
+    await applySCSBeforeRestart();
     setTimeout(() => {
       console.log('[RESTART] Reiniciando bot via comando...');
       // Encerra pelo handler de shutdown do connect.js. O launcher detecta
