@@ -95,6 +95,60 @@ async function getMediaBuffer(media, type) {
   return Buffer.concat(chunks);
 }
 
+const MENU_MEDIA_DIR = path.join(process.cwd(), 'dados', 'midias');
+const MENU_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
+
+function findMenuMedia() {
+  for (const extension of MENU_MEDIA_EXTENSIONS) {
+    const mediaPath = path.join(MENU_MEDIA_DIR, `menu.${extension}`);
+    if (fsSync.existsSync(mediaPath)) return { path: mediaPath, extension };
+  }
+  return null;
+}
+
+async function sendMenuWithMedia(sock, message, from, menuText) {
+  const media = findMenuMedia();
+  if (!media) return send(sock, from, menuText, { quoted: message });
+
+  try {
+    const buffer = await fs.readFile(media.path);
+    const isVideo = media.extension === 'mp4' || media.extension === 'gif';
+    const payload = isVideo
+      ? { video: buffer, caption: menuText, gifPlayback: true, mimetype: 'video/mp4' }
+      : { image: buffer, caption: menuText, mimetype: media.extension === 'png' ? 'image/png' : 'image/jpeg' };
+    return sock.sendMessage(from, payload, { quoted: message });
+  } catch (error) {
+    console.warn(`[MENU] Não foi possível carregar o banner: ${error.message}`);
+    return send(sock, from, menuText, { quoted: message });
+  }
+}
+
+async function setMenuMedia(sock, message, from, prefix) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode alterar o banner do menu.');
+  }
+
+  const quoted = unwrapQuoted(message);
+  const image = quoted.imageMessage;
+  const video = quoted.videoMessage;
+  const media = video || image;
+  if (!media) return send(sock, from, `🖼️ Responda a uma imagem, GIF ou vídeo usando ${prefix}fotomenu.`);
+
+  try {
+    const mimeType = String(media.mimetype || '').toLowerCase();
+    const isVideo = Boolean(video);
+    const extension = isVideo ? 'mp4' : mimeType.includes('gif') ? 'gif' : mimeType.includes('png') ? 'png' : 'jpg';
+    const buffer = await getMediaBuffer(media, isVideo ? 'video' : 'image');
+    await fs.mkdir(MENU_MEDIA_DIR, { recursive: true });
+    await Promise.all(MENU_MEDIA_EXTENSIONS.map((item) => fs.rm(path.join(MENU_MEDIA_DIR, `menu.${item}`), { force: true })));
+    await fs.writeFile(path.join(MENU_MEDIA_DIR, `menu.${extension}`), buffer);
+    return send(sock, from, `✅ Banner do menu atualizado com sucesso (${extension.toUpperCase()}).`);
+  } catch (error) {
+    console.error('[MENU] Erro ao atualizar o banner:', error);
+    return send(sock, from, '❌ Não foi possível processar essa mídia.');
+  }
+}
+
 async function react(sock, from, message, emoji) {
   try {
     await sock.sendMessage(from, { react: { text: emoji, key: message.key } });
@@ -464,6 +518,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
+    case 'fotomenu':
+    case 'bannermenu':
+    case 'setbannermenu':
+      return setMenuMedia(sock, message, from, prefix);
     case 'avisoupdate':
     case 'atualizacaogrupo':
     case 'notificacaoatualizacao':
@@ -482,14 +540,14 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'update':
     case 'atualizarbot':
       return runGithubUpdate(sock, message, from, args, prefix);
-    case 'menu': return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+    case 'menu': return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
     case 'menugrupo':
-    case 'grupomenu': return send(sock, from, await groupMenu(prefix));
+    case 'grupomenu': return sendMenuWithMedia(sock, message, from, await groupMenu(prefix));
     case 'moderacao':
-    case 'menumod': return send(sock, from, await moderationMenu(prefix));
+    case 'menumod': return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix));
     case 'menufig':
-    case 'menusticker': return send(sock, from, await stickerMenu(prefix));
-    case 'configgrupo': return send(sock, from, await configMenu(prefix));
+    case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
+    case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'sticker':
     case 'st':
     case 'stk':
@@ -572,6 +630,10 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
+    case 'fotomenu':
+    case 'bannermenu':
+    case 'setbannermenu':
+      return setMenuMedia(sock, message, from, prefix);
     case 'atualizar':
     case 'update':
     case 'atualizarbot':

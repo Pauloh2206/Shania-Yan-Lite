@@ -32,6 +32,7 @@ Os nomes dos comandos não diferenciam maiúsculas de minúsculas e aceitam acen
 - Áudio do YouTube: `play nome da música` ou `play link`
 - Atualização/reinício pelo dono: `atualizar sim`, `update sim`, `reiniciar` ou `restart`
 - Avisos de atualização por grupo: `avisoupdate on` ou `avisoupdate off` (administradores)
+- Banner do menu: o dono responde a uma imagem, GIF ou vídeo com `fotomenu`
 
 Ações de moderação e configuração exigem administrador do grupo. Para selecionar alguém, mencione a pessoa, responda à mensagem dela ou informe o número com DDI.
 
@@ -46,6 +47,8 @@ O updater compara o SHA do commit local com o SHA da branch `main` no GitHub. Qu
 Cada grupo controla sua própria preferência no arquivo `dados/database/lite-groups.json`. Administradores podem usar `avisoupdate off` para desativar os avisos somente naquele grupo e `avisoupdate on` para reativá-los. A configuração não é compartilhada com outros grupos da mesma conta.
 
 No privado, funcionam `menu`, `ping`, menus, stickers normais, stickers com som, conversão/renomeação de stickers e `atualizar sim`. Comandos de administração e configurações continuam exclusivos de grupos.
+
+Os menus são enviados com o banner salvo em `dados/midias/`. O bot prioriza `menu.mp4`/GIF e depois usa uma imagem (`menu.jpg`, `menu.jpeg` ou `menu.png`). Para trocar, responda à mídia desejada com `fotomenu`; também são aceitos os aliases `bannermenu` e `setbannermenu`. A alteração exige o dono principal e vale para os menus principal, grupo, moderação, figurinhas e configuração.
 
 O comando `play` usa o mesmo sistema do bot original: pesquisa com `yt-search` e baixa o áudio com `yt-dlp` e `ffmpeg`. No Termux, instale com `pkg install python ffmpeg && pip install -U yt-dlp`. O comando funciona em grupos e no privado.
 

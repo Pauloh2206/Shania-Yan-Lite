@@ -8,13 +8,17 @@ const box = (title, lines, footer = '') => [
 ].filter(Boolean).join('\n');
 
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite') {
-  return `🌸 *${botName.toUpperCase()}*\n\n${box('📚 MENU PRINCIPAL', [
-    `👥 ${prefix}menugrupo — gerenciamento`,
-    `🛡️ ${prefix}moderacao — moderação`,
-    `🖼️ ${prefix}menufig — figurinhas`,
-    `🎵 ${prefix}play música — YouTube`,
-    `⚙️ ${prefix}configgrupo — configurações`
-  ])}\n\n_${prefix}menu + categoria_`;
+  return `${box(`🌸 ${botName.toUpperCase()}`, [
+    '✨ *Central de comandos Lite*',
+    '│',
+    `👥 ${prefix}menugrupo  • gerenciamento`,
+    `🛡️ ${prefix}moderacao  • moderação`,
+    `🖼️ ${prefix}menufig  • figurinhas`,
+    `🎵 ${prefix}play música  • YouTube`,
+    `⚙️ ${prefix}configgrupo  • configurações`,
+    '',
+    `📌 Use ${prefix}menu + categoria para explorar`
+  ])}\n\n_Design e banner inspirados no menu original_`;
 }
 
 export async function groupMenu(prefix = '/') {
@@ -78,6 +82,9 @@ export async function configMenu(prefix = '/') {
     `✅ ${prefix}atualizar sim`,
     '',
     '*Avisos neste grupo — administradores*',
-    `🔔 ${prefix}avisoupdate on/off`
+    `🔔 ${prefix}avisoupdate on/off`,
+    '',
+    '*Banner do menu — somente dono*',
+    `🖼️ ${prefix}fotomenu (respondendo à mídia)`
   ], '_As configurações de grupo exigem permissão de administrador_');
 }
