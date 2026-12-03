@@ -117,9 +117,9 @@ async function sendMenuWithMedia(sock, message, from, menuText) {
       ? {
           video: buffer,
           caption: menuText,
-          // gifPlayback transforma o MP4 em GIF e remove a faixa de áudio.
-          gifPlayback: media.extension === 'gif',
-          mimetype: media.extension === 'gif' ? 'image/gif' : 'video/mp4'
+          // Mesmo comportamento do menu original: prévia automática em loop.
+          gifPlayback: true,
+          mimetype: 'video/mp4'
         }
       : { image: buffer, caption: menuText, mimetype: media.extension === 'png' ? 'image/png' : 'image/jpeg' };
     return sock.sendMessage(from, payload, { quoted: message });
