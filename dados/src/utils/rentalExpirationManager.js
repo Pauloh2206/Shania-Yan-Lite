@@ -371,6 +371,7 @@ O aluguel deste grupo expirou e o bot está saindo agora. Para voltar a usar o b
     try {
       const DONO_DIR = path.join(__dirname, '../../database/dono');
       const ALUGUEIS_FILE = path.join(DONO_DIR, 'alugueis.json');
+      await fs.mkdir(DONO_DIR, { recursive: true });
       
       // Check if file exists
       try {
@@ -397,6 +398,7 @@ O aluguel deste grupo expirou e o bot está saindo agora. Para voltar a usar o b
     try {
       const DONO_DIR = path.join(__dirname, '../../database/dono');
       const ALUGUEIS_FILE = path.join(DONO_DIR, 'alugueis.json');
+      await fs.mkdir(DONO_DIR, { recursive: true });
       
       await fs.writeFile(ALUGUEIS_FILE, JSON.stringify(data, null, 2));
       return true;

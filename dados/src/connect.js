@@ -17,6 +17,7 @@ import axios from 'axios';
 
 import PerformanceOptimizer from './utils/performanceOptimizer.js';
 import RentalExpirationManager from './utils/rentalExpirationManager.js';
+import { getGroup } from './utils/groupStore.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1015,7 +1016,35 @@ async function checkForLiteUpdate(NazunaSock) {
         return;
     }
 
-    const updateText = `🔔 *Atualização disponível para a Shania Yan Lite!*\n\nUma nova versão foi encontrada no GitHub.\n\nO dono pode atualizar com:\n/atualizar sim`;
+    const ownerUpdateText = [
+        '╭━━━⊱ 🔔 *ATUALIZAÇÃO DISPONÍVEL* ⊰━━━╮',
+        '│',
+        '│ Uma nova versão da',
+        '│ *Shania Yan Lite* foi encontrada.',
+        '│',
+        '│ Para atualizar:',
+        '│ `/atualizar sim`',
+        '│',
+        '╰━━━━━━━━━━━━━━━━━━━━╯'
+    ].join('\n');
+    const groupUpdateText = [
+        '╭━━━⊱ 🔔 *NOVA ATUALIZAÇÃO* ⊰━━━╮',
+        '│',
+        '│ Uma nova versão da',
+        '│ *Shania Yan Lite* está disponível.',
+        '│',
+        '│ 👑 O dono pode atualizar com:',
+        '│ `/atualizar sim`',
+        '│',
+        '│ 🔕 Não quer receber este aviso',
+        '│ neste grupo?',
+        '│ Use: `/avisoupdate off`',
+        '│',
+        '│ 🔔 Para ativar novamente:',
+        '│ `/avisoupdate on`',
+        '│',
+        '╰━━━━━━━━━━━━━━━━━━━━╯'
+    ].join('\n');
     const patch = {
         currentSha: status.localSha,
         remoteSha: status.remoteSha,
@@ -1032,7 +1061,7 @@ async function checkForLiteUpdate(NazunaSock) {
         let lastOwnerError;
         for (const ownerJid of ownerJids) {
             try {
-                await NazunaSock.sendMessage(ownerJid, { text: updateText });
+                await NazunaSock.sendMessage(ownerJid, { text: ownerUpdateText });
                 ownerNotified = true;
                 break;
             } catch (error) {
@@ -1059,7 +1088,9 @@ async function checkForLiteUpdate(NazunaSock) {
     const pendingGroups = groupJids.filter((jid) => !notifiedGroups.has(jid)).slice(0, 10);
     for (const groupJid of pendingGroups) {
         try {
-            await NazunaSock.sendMessage(groupJid, { text: updateText });
+            const groupSettings = await getGroup(groupJid);
+            if (!groupSettings.updateNotifications) continue;
+            await NazunaSock.sendMessage(groupJid, { text: groupUpdateText });
             notifiedGroups.add(groupJid);
             await new Promise((resolve) => setTimeout(resolve, 1500));
         } catch (error) {

@@ -11,6 +11,7 @@ const defaults = () => ({
   antiLink: false,
   antiFlood: false,
   antiSpam: false,
+  updateNotifications: true,
   muted: [],
   flood: {}
 });
@@ -39,6 +40,7 @@ function merge(value = {}) {
   return {
     ...base,
     ...value,
+    updateNotifications: value.updateNotifications !== false,
     muted: Array.isArray(value.muted) ? value.muted : [],
     flood: value.flood && typeof value.flood === 'object' ? value.flood : {}
   };

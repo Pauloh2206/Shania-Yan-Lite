@@ -420,7 +420,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const adminOnly = new Set([
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
     'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
-    'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo'
+    'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo',
+    'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao', 'updateavisos'
   ]);
 
   if (adminOnly.has(command) && !senderIsAdmin) return send(sock, from, 'Somente administradores podem usar este comando.');
@@ -459,6 +460,20 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
+    case 'avisoupdate':
+    case 'atualizacaogrupo':
+    case 'notificacaoatualizacao':
+    case 'updateavisos': {
+      const value = args[0]?.toLowerCase();
+      if (!['on', 'off', '1', '0'].includes(value)) {
+        return send(sock, from, `Use ${prefix}${command} on ou ${prefix}${command} off.`);
+      }
+      const enabled = ['on', '1'].includes(value);
+      await updateGroup(from, { updateNotifications: enabled });
+      return send(sock, from, enabled
+        ? '╭━━━⊱ 🔔 *AVISOS ATIVADOS* ⊰━━━╮\n│ Este grupo voltará a receber\n│ avisos de novas atualizações.\n╰━━━━━━━━━━━━━━━━━━━━╯'
+        : '╭━━━⊱ 🔕 *AVISOS DESATIVADOS* ⊰━━━╮\n│ Este grupo não receberá mais\n│ avisos de novas atualizações.\n│\n│ Para reativar: /avisoupdate on\n╰━━━━━━━━━━━━━━━━━━━━╯');
+    }
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
@@ -616,6 +631,10 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'fechar':
     case 'abrir':
     case 'resetgrupo':
+    case 'avisoupdate':
+    case 'atualizacaogrupo':
+    case 'notificacaoatualizacao':
+    case 'updateavisos':
       return send(sock, from, '⚠️ Este comando só pode ser usado dentro de um grupo.');
     default:
       return send(sock, from, `❌ O comando ${prefix}${command} não existe.\n\nUse ${prefix}menu para ver os comandos disponíveis.`);

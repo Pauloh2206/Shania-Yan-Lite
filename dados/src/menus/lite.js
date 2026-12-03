@@ -75,6 +75,9 @@ export async function configMenu(prefix = '/') {
     '',
     '*Atualização — somente dono*',
     `🔄 ${prefix}atualizar`,
-    `✅ ${prefix}atualizar sim`
+    `✅ ${prefix}atualizar sim`,
+    '',
+    '*Avisos neste grupo — administradores*',
+    `🔔 ${prefix}avisoupdate on/off`
   ], '_As configurações de grupo exigem permissão de administrador_');
 }
