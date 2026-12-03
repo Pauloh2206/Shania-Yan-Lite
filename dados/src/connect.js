@@ -1015,19 +1015,72 @@ async function checkForLiteUpdate(NazunaSock) {
         return;
     }
 
-    // A mesma versão só pode gerar um aviso. Um novo SHA gera um novo aviso.
-    if (state.lastNotifiedSha === status.remoteSha) return;
-
-    const ownerJid = `${numerodono}@s.whatsapp.net`;
-    await NazunaSock.sendMessage(ownerJid, {
-        text: `🔔 *Atualização disponível para a Shania Yan Lite!*\n\nUma nova versão foi encontrada no GitHub.\n\nAtualize quando quiser com:\n/atualizar sim`
-    });
-    await writeUpdateState({
+    const updateText = `🔔 *Atualização disponível para a Shania Yan Lite!*\n\nUma nova versão foi encontrada no GitHub.\n\nO dono pode atualizar com:\n/atualizar sim`;
+    const patch = {
         currentSha: status.localSha,
         remoteSha: status.remoteSha,
-        lastNotifiedSha: status.remoteSha,
         lastCheckedAt: now
-    });
+    };
+
+    // A mesma versão só pode gerar um aviso ao dono. Um novo SHA gera um novo aviso.
+    if (state.lastNotifiedSha !== status.remoteSha) {
+        const ownerJid = `${numerodono}@s.whatsapp.net`;
+        await NazunaSock.sendMessage(ownerJid, { text: updateText });
+        patch.lastNotifiedSha = status.remoteSha;
+    }
+    await writeUpdateState(patch);
+
+    // O aviso para grupos é controlado por SHA e por JID. Assim, uma nova
+    // checagem pode continuar de onde parou sem repetir mensagens já enviadas.
+    const notifiedGroups = state.groupNotificationSha === status.remoteSha
+        ? new Set(Array.isArray(state.groupNotificationJids) ? state.groupNotificationJids : [])
+        : new Set();
+    const participatingGroups = await NazunaSock.groupFetchAllParticipating();
+    const groupJids = Object.keys(participatingGroups || {})
+        .filter((jid) => jid.endsWith('@g.us'));
+
+    // Evita uma rajada grande de mensagens quando o bot participa de muitos grupos.
+    const pendingGroups = groupJids.filter((jid) => !notifiedGroups.has(jid)).slice(0, 10);
+    for (const groupJid of pendingGroups) {
+        try {
+            await NazunaSock.sendMessage(groupJid, { text: updateText });
+            notifiedGroups.add(groupJid);
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+        } catch (error) {
+            console.warn(`⚠️ Não foi possível avisar o grupo ${groupJid}: ${error.message}`);
+        }
+    }
+
+    patch.groupNotificationSha = status.remoteSha;
+    patch.groupNotificationJids = [...notifiedGroups];
+    await writeUpdateState(patch);
+}
+
+const LITE_UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+let liteUpdateCheckInterval = null;
+let liteUpdateCheckRunning = false;
+
+function startLiteUpdateMonitor(NazunaSock) {
+    if (liteUpdateCheckInterval) clearInterval(liteUpdateCheckInterval);
+    liteUpdateCheckInterval = setInterval(async () => {
+        if (liteUpdateCheckRunning) return;
+        liteUpdateCheckRunning = true;
+        try {
+            await checkForLiteUpdate(NazunaSock);
+        } catch (error) {
+            console.warn(`⚠️ Verificação periódica de atualização indisponível: ${error.message}`);
+        } finally {
+            liteUpdateCheckRunning = false;
+        }
+    }, LITE_UPDATE_CHECK_INTERVAL);
+}
+
+function stopLiteUpdateMonitor() {
+    if (liteUpdateCheckInterval) {
+        clearInterval(liteUpdateCheckInterval);
+        liteUpdateCheckInterval = null;
+    }
+    liteUpdateCheckRunning = false;
 }
 
 async function performMigration(NazunaSock) {
@@ -1291,6 +1344,7 @@ async function createBotSocket(authDir) {
                 await checkForLiteUpdate(NazunaSock).catch((error) => {
                     console.warn(`⚠️ Verificação de atualização indisponível: ${error.message}`);
                 });
+                startLiteUpdateMonitor(NazunaSock);
                 await performMigration(NazunaSock);
                 
                 rentalExpirationManager.nazu = NazunaSock;
@@ -1348,8 +1402,9 @@ async function createBotSocket(authDir) {
                 } [reason] || 'Motivo desconhecido';
                 
                 console.log(`❌ Conexão fechada. Código: ${reason} | Motivo: ${reasonMessage}`);
-                
+
                 // Limpa recursos antes de reconectar
+                stopLiteUpdateMonitor();
                 if (cacheCleanupInterval) {
                     clearInterval(cacheCleanupInterval);
                     cacheCleanupInterval = null;
@@ -1450,6 +1505,7 @@ async function gracefulShutdown(signal) {
         }
         
         // Limpa recursos
+        stopLiteUpdateMonitor();
         if (cacheCleanupInterval) {
             clearInterval(cacheCleanupInterval);
             cacheCleanupInterval = null;
