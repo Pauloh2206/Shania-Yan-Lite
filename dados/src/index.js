@@ -1,6 +1,13 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
+import { sendSticker } from './utils/sticker.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 let config = { nomedono: '', numerodono: '', nomebot: 'Shania Yan Lite', prefixo: '/' };
@@ -52,23 +59,83 @@ async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
 }
 
-function menu(prefix) {
-  return [
-    `*${config.nomebot || 'Shania Yan Lite'} — GERENCIAMENTO DE GRUPOS*`,
-    '',
-    '*Informações*',
-    `${prefix}ping  ${prefix}idgrupo  ${prefix}infogrupo  ${prefix}admins  ${prefix}linkgrupo  ${prefix}regras`,
-    '',
-    '*Moderação*',
-    `${prefix}ban  ${prefix}promover  ${prefix}demover  ${prefix}add  ${prefix}tagall  ${prefix}hidetag`,
-    `${prefix}mute  ${prefix}desmute  ${prefix}fechar  ${prefix}abrir`,
-    '',
-    '*Proteções*',
-    `${prefix}antilink on/off  ${prefix}antiflood on/off  ${prefix}antispam on/off`,
-    '',
-    '*Configuração*',
-    `${prefix}setregras texto  ${prefix}setprefix símbolo  ${prefix}resetgrupo`
-  ].join('\n');
+function unwrapQuoted(message) {
+  const content = unwrapMessage(message?.message || {});
+  return content.extendedTextMessage?.contextInfo?.quotedMessage || content;
+}
+
+async function getMediaBuffer(media, type) {
+  const stream = await downloadContentFromMessage(media, type);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+async function makeSticker(sock, message, from, prefix) {
+  const quoted = unwrapQuoted(message);
+  const image = quoted.imageMessage;
+  const video = quoted.videoMessage;
+  if (!image && !video) {
+    await send(sock, from, `Marque uma imagem ou vídeo de até 9.9 segundos e envie ${prefix}sticker.`, { quoted: message });
+    return;
+  }
+  if (video && Number(video.seconds || 0) > 9.9) {
+    await send(sock, from, 'O vídeo precisa ter no máximo 9.9 segundos.', { quoted: message });
+    return;
+  }
+  const isVideo = Boolean(video);
+  const buffer = await getMediaBuffer(isVideo ? video : image, isVideo ? 'video' : 'image');
+  await sendSticker(sock, from, {
+    sticker: buffer,
+    type: isVideo ? 'video' : 'image',
+    forceSquare: true,
+    packname: 'Shania Yan Lite',
+    author: config.nomebot || 'Shania Yan Lite'
+  }, { quoted: message });
+}
+
+async function makeAudioSticker(sock, message, from) {
+  const quoted = unwrapQuoted(message);
+  const video = quoted.videoMessage;
+  if (!video) throw new Error('Marque um vídeo com áudio para criar uma figurinha com som.');
+  if (Number(video.seconds || 0) > 10) throw new Error('O vídeo precisa ter no máximo 10 segundos.');
+  if (typeof sock.waUploadToServer !== 'function' || typeof sock.relayMessage !== 'function') {
+    throw new Error('A conexão não expõe o suporte necessário para figurinhas com som.');
+  }
+  const tempDir = path.join(os.tmpdir(), `shania-scs-${crypto.randomUUID()}`);
+  await fs.mkdir(tempDir, { recursive: true });
+  const input = path.join(tempDir, 'input.mp4');
+  const sticker = path.join(tempDir, 'sticker.webp');
+  const audio = path.join(tempDir, 'audio.ogg');
+  const run = (bin, args) => new Promise((resolve, reject) => {
+    const child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let error = '';
+    child.stderr.on('data', chunk => { error += chunk.toString(); });
+    child.on('error', reject);
+    child.on('close', code => code === 0 ? resolve() : reject(new Error(`${bin} encerrou com código ${code}: ${error.slice(-600)}`)));
+  });
+  try {
+    await fs.writeFile(input, await getMediaBuffer(video, 'video'));
+    await run('ffmpeg', ['-y', '-i', input, '-t', '10', '-vf', 'fps=12,scale=512:512:force_original_aspect_ratio=increase,crop=512:512', '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', '55', '-compression_level', '4', sticker]);
+    await run('ffmpeg', ['-y', '-i', input, '-t', '10', '-vn', '-map', '0:a:0', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'audio', '-f', 'ogg', audio]);
+    const webpModule = await import('node-webpmux');
+    const image = new (webpModule.default || webpModule).Image();
+    await image.load(await fs.readFile(sticker));
+    const exifJson = Buffer.from(JSON.stringify({ 'sticker-pack-id': 'https://github.com/Pauloh2206/Shania-Yan-Lite', 'sticker-pack-name': 'Shania Yan Lite', 'sticker-pack-publisher': config.nomebot || 'Shania Yan Lite', emojis: ['🎵'] }));
+    const exifHeader = Buffer.from([0x49,0x49,0x2A,0x00,0x08,0x00,0x00,0x00,0x01,0x00,0x41,0x57,0x07,0x00,0x00,0x00,0x00,0x00,0x16,0x00,0x00,0x00]);
+    const exif = Buffer.concat([exifHeader, exifJson]);
+    exif.writeUIntLE(exifJson.length, 14, 4);
+    image.exif = exif;
+    const stickerBuffer = await image.save(null);
+    const userJid = sock.user?.id || '';
+    const upload = { upload: sock.waUploadToServer, userJid, mediaUploadTimeoutMs: 120000 };
+    const stickerMessage = (await generateWAMessage(from, { sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true }, upload)).message.stickerMessage;
+    const audioMessage = (await generateWAMessage(from, { audio: await fs.readFile(audio), mimetype: 'audio/ogg; codecs=opus', ptt: true }, upload)).message.audioMessage;
+    const outgoing = generateWAMessageFromContent(from, { audioStickerMessage: { message: { stickerMessage: { ...stickerMessage, audioMessage: { ...audioMessage, ptt: false } } } } }, { userJid });
+    await sock.relayMessage(from, outgoing.message, { messageId: outgoing.key.id });
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
 }
 
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
@@ -112,7 +179,35 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
 
   switch (command) {
-    case 'menu': return send(sock, from, menu(prefix));
+    case 'menu': return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+    case 'menugrupo':
+    case 'grupomenu': return send(sock, from, await groupMenu(prefix));
+    case 'moderacao':
+    case 'menumod': return send(sock, from, await moderationMenu(prefix));
+    case 'menufig':
+    case 'menusticker': return send(sock, from, await stickerMenu(prefix));
+    case 'configgrupo': return send(sock, from, await configMenu(prefix));
+    case 'sticker':
+    case 'st':
+    case 'stk':
+    case 's': return makeSticker(sock, message, from, prefix);
+    case 'scs':
+      await makeAudioSticker(sock, message, from);
+      return send(sock, from, '✅ Figurinha com som enviada.', { quoted: message });
+    case 'toimg': {
+      const quoted = unwrapQuoted(message);
+      if (!quoted.stickerMessage) return send(sock, from, `Marque uma figurinha e use ${prefix}toimg.`, { quoted: message });
+      const buffer = await getMediaBuffer(quoted.stickerMessage, 'sticker');
+      return sock.sendMessage(from, { image: buffer }, { quoted: message });
+    }
+    case 'rename': {
+      const quoted = unwrapQuoted(message);
+      const text = args.join(' ');
+      if (!quoted.stickerMessage || !text) return send(sock, from, `Use ${prefix}rename Autor/Pacote respondendo a uma figurinha.`, { quoted: message });
+      const [author = '', packname = ''] = text.split('/');
+      const buffer = await getMediaBuffer(quoted.stickerMessage, 'sticker');
+      return sendSticker(sock, from, { sticker: buffer, type: 'image', author, packname }, { quoted: message });
+    }
     case 'ping': return send(sock, from, 'Shania Yan Lite online.');
     case 'idgrupo': return send(sock, from, `ID do grupo:\n${from}`);
     case 'infogrupo': return send(sock, from, `*${metadata.subject}*\nMembros: ${metadata.participants.length}\nCriado em: ${metadata.creation ? new Date(metadata.creation * 1000).toLocaleString('pt-BR') : 'indisponível'}`);
@@ -171,18 +266,15 @@ export default async function ShaniaYanLite(sock, message) {
   if (!message?.message || message.key?.fromMe) return;
   const from = message.key?.remoteJid;
   if (!from?.endsWith('@g.us')) {
-    console.log(`[Lite] mensagem ignorada: não é grupo (${from || 'JID desconhecido'}).`);
     return;
   }
   const body = extractBody(message).trim();
   if (!body) {
-    console.log('[Lite] mensagem de grupo sem texto reconhecível.');
     return;
   }
-  console.log(`[Lite] processando mensagem do grupo ${from}: ${body}`);
   const group = await getGroup(from);
   const metadata = await sock.groupMetadata(from).catch((error) => {
-    console.error(`[Lite] erro ao obter metadados de ${from}:`, error.message);
+    console.error(`Erro ao obter metadados de ${from}:`, error.message);
     return null;
   });
   if (!metadata) return;
@@ -224,17 +316,15 @@ export default async function ShaniaYanLite(sock, message) {
 
   const prefix = group.prefix || config.prefixo || '/';
   if (!body.startsWith(prefix)) {
-    console.log(`[Lite] mensagem ignorada: prefixo esperado "${prefix}".`);
     return;
   }
   const parts = body.slice(prefix.length).trim().split(/\s+/);
   const command = (parts.shift() || '').toLowerCase();
   if (!command) return;
-  console.log(`[Lite] executando comando ${prefix}${command}.`);
   try {
     await commandHandler(sock, message, metadata, group, from, sender, command, parts, prefix);
   } catch (error) {
-    console.error(`[Lite] erro no comando ${command}:`, error.stack || error.message);
+    console.error(`Erro no comando ${command}:`, error.stack || error.message);
     await send(sock, from, 'Não foi possível executar o comando. Verifique se o bot é administrador.');
   }
 }

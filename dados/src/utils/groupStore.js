@@ -8,8 +8,6 @@ let writeQueue = Promise.resolve();
 const defaults = () => ({
   prefix: '/',
   rules: '',
-  welcome: { enabled: false, message: 'Bem-vindo(a) ao grupo, @user!' },
-  goodbye: { enabled: false, message: 'Até mais, @user!' },
   antiLink: false,
   antiFlood: false,
   antiSpam: false,
@@ -41,8 +39,6 @@ function merge(value = {}) {
   return {
     ...base,
     ...value,
-    welcome: { ...base.welcome, ...(value.welcome || {}) },
-    goodbye: { ...base.goodbye, ...(value.goodbye || {}) },
     muted: Array.isArray(value.muted) ? value.muted : [],
     flood: value.flood && typeof value.flood === 'object' ? value.flood : {}
   };

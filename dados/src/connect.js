@@ -17,8 +17,6 @@ import axios from 'axios';
 
 import PerformanceOptimizer from './utils/performanceOptimizer.js';
 import RentalExpirationManager from './utils/rentalExpirationManager.js';
-import { loadMsgBotOn } from './utils/database.js';
-import { buildUserId } from './utils/helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1285,73 +1283,8 @@ async function createBotSocket(authDir) {
                     }
                 }
                 
-                // Envia mensagem de boas-vindas para o dono
-                try {
-                    const msgBotOnConfig = loadMsgBotOn();
-                    
-                    if (msgBotOnConfig.enabled) {
-                        // Aguarda 3 segundos para garantir que o bot está totalmente conectado
-                        setTimeout(async () => {
-                            try {
-                                const ownerJid = buildUserId(numerodono, config);
-                                
-                                // ↓↓↓↓↓ INÍCIO DA MODIFICAÇÃO DE BUSCA DINÂMICA E FORÇANDO gifPlayback (BOT ON) ↓↓↓↓↓
-                                const mediaPath = await getWelcomeMediaPath(); 
+                // Mensagem automática de inicialização desativada na versão Lite.
 
-                                let messagePayload = {
-                                    text: msgBotOnConfig.message // Default: text message
-                                };
-
-                                if (mediaPath) { 
-                                    try {
-                                        const mediaBuffer = await fsPromises.readFile(mediaPath);
-                                        const ext = path.extname(mediaPath).toLowerCase();
-                                        const isGif = ext === '.gif';
-                                        const isMp4 = ext === '.mp4';
-                                        const isJpg = ext === '.jpg' || ext === '.jpeg';
-                                        const isPng = ext === '.png';
-
-                                        if (isMp4 || isGif || isJpg || isPng) {
-                                            
-                                            // Payload para Vídeo/GIF
-                                            if (isMp4 || isGif) {
-                                                messagePayload = {
-                                                    video: mediaBuffer,
-                                                    caption: msgBotOnConfig.message,
-                                                    mimetype: 'video/mp4', 
-                                                    gifPlayback: true // <-- MUDANÇA: FORÇA SEMPRE TRUE PARA GARANTIR O LOOP
-                                                };
-                                            } 
-                                            
-                                            // Payload para Imagem (JPG/PNG)
-                                            else if (isJpg || isPng) {
-                                                messagePayload = {
-                                                    image: mediaBuffer,
-                                                    caption: msgBotOnConfig.message,
-                                                    mimetype: isJpg ? 'image/jpeg' : 'image/png',
-                                                };
-                                            }
-                                        }
-
-                                    } catch (mediaError) {
-                                        // Ignora se o arquivo não existe
-                                    }
-                                }
-                                // ↑↑↑↑↑ FIM DA MODIFICAÇÃO DE BUSCA DINÂMICA E FORÇANDO gifPlayback (BOT ON) ↑↑↑↑↑
-                                
-                                await NazunaSock.sendMessage(ownerJid, messagePayload);
-                                console.log(`✅ Mensagem de inicialização ${messagePayload.video || messagePayload.image ? 'com mídia' : ''} enviada para o dono`);
-                            } catch (sendError) {
-                                console.error('❌ Erro ao enviar mensagem de inicialização:', sendError.message);
-                            }
-                        }, 3000);
-                    } else {
-                        console.log('ℹ️ Mensagem de inicialização desativada');
-                    }
-                } catch (msgError) {
-                    console.error('❌ Erro ao processar mensagem de inicialização:', msgError.message);
-                }
-                
                 // Inicializa sub-bots automaticamente
                 try {
                     const subBotManagerModule = await import('./utils/subBotManager.js');
