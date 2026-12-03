@@ -75,6 +75,7 @@ export async function configMenu(prefix = '/') {
   return box('⚙️ CONFIGURAÇÃO DO GRUPO', [
     `📜 ${prefix}setregras texto`,
     `🔣 ${prefix}setprefix símbolo`,
+    `🌐 ${prefix}prefixo símbolo — dono`,
     `♻️ ${prefix}resetgrupo`,
     '',
     '*Atualização — somente dono*',

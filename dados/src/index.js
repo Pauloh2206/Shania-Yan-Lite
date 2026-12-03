@@ -155,6 +155,35 @@ async function setMenuMedia(sock, message, from, prefix) {
   }
 }
 
+async function setGlobalPrefix(sock, message, from, args, currentPrefix) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode alterar o prefixo global.');
+  }
+
+  const newPrefix = String(args[0] || '').trim();
+  if (!newPrefix) {
+    return send(sock, from, `⚙️ Informe um único caractere. Exemplo: ${currentPrefix}prefixo !`);
+  }
+  if (newPrefix.length !== 1 || /\s/.test(newPrefix)) {
+    return send(sock, from, '⚠️ O prefixo deve ter exatamente um caractere e não pode ser espaço.');
+  }
+
+  try {
+    let savedConfig = {};
+    try {
+      savedConfig = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    } catch {}
+    savedConfig.prefixo = newPrefix;
+    await fs.mkdir(path.dirname(configPath), { recursive: true });
+    await fs.writeFile(configPath, JSON.stringify(savedConfig, null, 2));
+    config.prefixo = newPrefix;
+    return send(sock, from, `✅ Prefixo global alterado para: ${newPrefix}`);
+  } catch (error) {
+    console.error('[PREFIX] Erro ao salvar prefixo global:', error);
+    return send(sock, from, '❌ Não foi possível salvar o novo prefixo.');
+  }
+}
+
 async function react(sock, from, message, emoji) {
   try {
     await sock.sendMessage(from, { react: { text: emoji, key: message.key } });
@@ -528,6 +557,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'bannermenu':
     case 'setbannermenu':
       return setMenuMedia(sock, message, from, prefix);
+    case 'prefixo':
+    case 'prefix':
+      return setGlobalPrefix(sock, message, from, args, prefix);
     case 'avisoupdate':
     case 'atualizacaogrupo':
     case 'notificacaoatualizacao':
@@ -610,7 +642,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     }
     case 'setprefix': {
       const value = args[0]?.trim();
-      if (!value || value.length !== 1) return send(sock, from, `Use ${prefix}setprefix com um único símbolo.`);
+      if (!value || value.length !== 1 || /\s/.test(value)) return send(sock, from, `Use ${prefix}setprefix com um único símbolo, sem espaços.`);
       await updateGroup(from, { prefix: value });
       return send(sock, from, `Prefixo do grupo alterado para ${value}.`);
     }
@@ -640,6 +672,9 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'bannermenu':
     case 'setbannermenu':
       return setMenuMedia(sock, message, from, prefix);
+    case 'prefixo':
+    case 'prefix':
+      return setGlobalPrefix(sock, message, from, args, prefix);
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
