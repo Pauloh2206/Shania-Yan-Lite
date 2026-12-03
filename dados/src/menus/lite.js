@@ -1,24 +1,79 @@
+const box = (title, lines, footer = '') => [
+  `╭━━━⊱ ${title} ⊰━━━╮`,
+  '│',
+  ...lines.map((line) => `│ ${line}`),
+  '│',
+  '╰━━━━━━━━━━━━━━━━━━━━╯',
+  footer
+].filter(Boolean).join('\n');
+
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite') {
-  return `🌸 *${botName.toUpperCase()}*
-
-╭─ *MENU PRINCIPAL*
-│
-│ 👥 *Gerenciamento de grupos*
-│    ${prefix}menugrupo
-│
-│ 🛡️ *Moderação*
-│    ${prefix}moderacao
-│
-│ 🖼️ *Figurinhas*
-│    ${prefix}menufig
-│
-│ ⚙️ *Configuração*
-│    ${prefix}configgrupo
-╰──────────────
-
-_Use ${prefix}menu + categoria_`;
+  return `🌸 *${botName.toUpperCase()}*\n\n${box('📚 MENU PRINCIPAL', [
+    `👥 ${prefix}menugrupo — gerenciamento`,
+    `🛡️ ${prefix}moderacao — moderação`,
+    `🖼️ ${prefix}menufig — figurinhas`,
+    `⚙️ ${prefix}configgrupo — configurações`
+  ])}\n\n_${prefix}menu + categoria_`;
 }
-export async function groupMenu(prefix = '/') { return `╭━━━⊱ 👥 *GRUPOS* ⊰━━━╮\n│\n│ ${prefix}ping  ${prefix}idgrupo\n│ ${prefix}infogrupo  ${prefix}admins\n│ ${prefix}linkgrupo  ${prefix}regras\n│ ${prefix}tagall  ${prefix}hidetag\n│\n╰━━━━━━━━━━━━━━━━━━━━╯`; }
-export async function moderationMenu(prefix = '/') { return `╭━━━⊱ 🛡️ *MODERAÇÃO* ⊰━━━╮\n│\n│ ${prefix}ban  ${prefix}promover  ${prefix}demover\n│ ${prefix}add  ${prefix}mute  ${prefix}desmute\n│ ${prefix}fechar  ${prefix}abrir\n│ ${prefix}antilink on/off\n│ ${prefix}antiflood on/off\n│ ${prefix}antispam on/off\n│\n╰━━━━━━━━━━━━━━━━━━━━╯`; }
-export async function stickerMenu(prefix = '/') { return `╭━━━⊱ 🖼️ *FIGURINHAS* ⊰━━━╮\n│\n│ ${prefix}sticker — imagem ou vídeo\n│ ${prefix}s / ${prefix}st — atalhos\n│ ${prefix}scs — figurinha com som\n│ ${prefix}toimg — sticker para imagem\n│ ${prefix}rename — renomear sticker\n│\n╰━━━━━━━━━━━━━━━━━━━━╯`; }
-export async function configMenu(prefix = '/') { return `╭━━━⊱ ⚙️ *CONFIGURAÇÃO* ⊰━━━╮\n│\n│ ${prefix}setregras texto\n│ ${prefix}setprefix símbolo\n│ ${prefix}resetgrupo\n│\n╰━━━━━━━━━━━━━━━━━━━━╯`; }
+
+export async function groupMenu(prefix = '/') {
+  return box('👥 GERENCIAMENTO DE GRUPOS', [
+    '*Informações*',
+    `⚡ ${prefix}ping`,
+    `🆔 ${prefix}idgrupo`,
+    `ℹ️ ${prefix}infogrupo`,
+    `👑 ${prefix}admins`,
+    `🔗 ${prefix}linkgrupo`,
+    `📜 ${prefix}regras`,
+    '',
+    '*Marcações*',
+    `📢 ${prefix}tagall`,
+    `🙈 ${prefix}hidetag`
+  ], `_${prefix}menu_ para voltar`);
+}
+
+export async function moderationMenu(prefix = '/') {
+  return box('🛡️ MODERAÇÃO', [
+    '*Membros*',
+    `🚫 ${prefix}ban @pessoa`,
+    `➕ ${prefix}add número`,
+    `⬆️ ${prefix}promover @pessoa`,
+    `⬇️ ${prefix}demover @pessoa`,
+    `🔇 ${prefix}mute @pessoa`,
+    `🔊 ${prefix}desmute @pessoa`,
+    '',
+    '*Grupo*',
+    `🔒 ${prefix}fechar`,
+    `🔓 ${prefix}abrir`,
+    '',
+    '*Proteções*',
+    `🔗 ${prefix}antilink on/off`,
+    `🌊 ${prefix}antiflood on/off`,
+    `🛑 ${prefix}antispam on/off`
+  ], '_Responda ou mencione a pessoa para selecionar um membro_');
+}
+
+export async function stickerMenu(prefix = '/') {
+  return box('🖼️ FIGURINHAS', [
+    '*Conversão*',
+    `🎨 ${prefix}sticker — imagem ou vídeo`,
+    `✨ ${prefix}s / ${prefix}st — atalhos`,
+    `🎵 ${prefix}scs — figurinha com som`,
+    '',
+    '*Ferramentas*',
+    `🖼️ ${prefix}toimg — sticker para imagem`,
+    `🏷️ ${prefix}rename Autor/Pacote`
+  ], '_Responda à mídia ou figurinha para usar_');
+}
+
+export async function configMenu(prefix = '/') {
+  return box('⚙️ CONFIGURAÇÃO DO GRUPO', [
+    `📜 ${prefix}setregras texto`,
+    `🔣 ${prefix}setprefix símbolo`,
+    `♻️ ${prefix}resetgrupo`,
+    '',
+    '*Atualização — somente dono*',
+    `🔄 ${prefix}atualizar`,
+    `✅ ${prefix}atualizar sim`
+  ], '_As configurações de grupo exigem permissão de administrador_');
+}
