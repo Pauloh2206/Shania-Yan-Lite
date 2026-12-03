@@ -5,7 +5,7 @@ import { exec, execFile } from 'child_process';
 import os from 'os';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
-import { REPO_URL, getVersionStatus, getGitSha, writeUpdateState } from '../utils/version.js';
+import { REPO_URL, getVersionStatus, getGitSha, writeUpdateState, incrementFriendlyVersion } from '../utils/version.js';
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -638,13 +638,15 @@ try {
  // 8. Registrar o SHA que foi instalado. Não depende da API do GitHub.
  try {
   const installedSha = await getGitSha(TEMP_DIR) || versionStatus.remoteSha;
+  const installedVersion = incrementFriendlyVersion(versionStatus.currentVersion);
   await writeUpdateState({
    currentSha: installedSha,
    remoteSha: installedSha,
+   displayVersion: installedVersion,
    lastNotifiedSha: installedSha,
    lastCheckedAt: new Date().toISOString()
   });
-  printDetail(`✅ Versão instalada registrada: ${installedSha || 'desconhecida'}.`);
+  printDetail(`✅ Versão amigável instalada: ${installedVersion}.`);
  } catch (error) {
   printWarning(`⚠️ Não foi possível registrar o SHA da versão instalada: ${error.message}`);
   printInfo('📝 A atualização foi aplicada; a próxima verificação tentará registrar a versão novamente.');

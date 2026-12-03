@@ -406,10 +406,11 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
 
   const versionStatus = await getVersionStatus();
   if (versionStatus.upToDate) {
-    return send(sock, from, '✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.');
+    return send(sock, from, `✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.\n\n📦 Versão instalada: *${versionStatus.currentVersion}*`);
   }
 
-  await send(sock, from, '🚀 *INICIANDO ATUALIZAÇÃO...*\n\n⏸️ Pausando o processamento de mensagens...');
+  const targetVersion = versionStatus.nextVersion;
+  await send(sock, from, `🚀 *INICIANDO ATUALIZAÇÃO...*\n\n📦 Versão atual: *${versionStatus.currentVersion}*\n🆕 Nova versão: *${targetVersion}*\n\n⏸️ Pausando o processamento de mensagens...`);
   let messageQueueModule;
   try {
     messageQueueModule = await import('./connect.js');
@@ -473,7 +474,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   updateProcess.once('close', async (code) => {
     updateProcess = null;
     if (code === 0) {
-      await send(sock, from, '✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 O bot foi atualizado.\n\n🔄 Reiniciando automaticamente em 3 segundos...');
+      await send(sock, from, `✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
       setTimeout(async () => {
         await send(sock, from, '🔄 Reiniciando agora...').catch(() => {});
         setTimeout(() => process.exit(0), 1000);

@@ -7,6 +7,25 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 export const REPO_URL = 'https://github.com/Pauloh2206/Shania-Yan-Lite.git';
 export const STATE_PATH = path.join(process.cwd(), 'dados', 'database', 'updateSave.json');
+const PACKAGE_PATH = path.join(process.cwd(), 'package.json');
+
+function normalizeFriendlyVersion(value, fallback = '1.0.0') {
+  return /^\d+\.\d+\.\d+$/.test(String(value || '')) ? String(value) : fallback;
+}
+
+export function incrementFriendlyVersion(value = '1.0.0') {
+  const [major, minor, patch] = normalizeFriendlyVersion(value).split('.').map(Number);
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+async function getInitialFriendlyVersion() {
+  try {
+    const packageJson = JSON.parse(await fs.readFile(PACKAGE_PATH, 'utf8'));
+    return normalizeFriendlyVersion(packageJson.version);
+  } catch {
+    return '1.0.0';
+  }
+}
 
 export async function getGitSha(cwd = process.cwd()) {
   try {
@@ -56,10 +75,16 @@ export async function getVersionStatus() {
   // fallback caso a pasta não seja um checkout Git válido.
   const localSha = await getGitSha() || state.currentSha;
   const remoteSha = await getRemoteSha();
+  const currentVersion = normalizeFriendlyVersion(
+    state.displayVersion,
+    await getInitialFriendlyVersion()
+  );
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
     upToDate: Boolean(localSha && remoteSha && localSha === remoteSha),
+    currentVersion,
+    nextVersion: incrementFriendlyVersion(currentVersion),
     state
   };
 }
