@@ -17,6 +17,7 @@ try {
 } catch {}
 
 const recentMessages = new Map();
+let updateProcess = null;
 const normalize = (jid = '') => jid.replace(/:\d+@/, '@').replace(/\D/g, '');
 const baseJid = (jid = '') => jid.split(':')[0];
 function isOwner(jid = '') {
@@ -217,6 +218,9 @@ async function makeAudioSticker(sock, message, from) {
 }
 
 async function runGithubUpdate(sock, message, from, args, prefix) {
+  if (updateProcess) {
+    return send(sock, from, '⏳ Já existe uma atualização em andamento. Aguarde a conclusão no terminal.');
+  }
   if (!isOwner(message.key?.participant || from)) {
     return send(sock, from, '🚫 Apenas o dono principal pode atualizar o bot.');
   }
@@ -236,13 +240,36 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   }
 
   await send(sock, from, '🚀 *ATUALIZAÇÃO INICIADA*\n\nO backup será criado e a versão mais recente será baixada do GitHub. O bot poderá ficar indisponível durante o processo.');
-  const updateProcess = spawn(process.execPath, [updateScriptPath], {
+  const restartNoticePath = path.join(process.cwd(), 'dados', 'database', 'restart-pending.json');
+  try {
+    await fs.mkdir(path.dirname(restartNoticePath), { recursive: true });
+    await fs.writeFile(restartNoticePath, JSON.stringify({ chatId: from, requestedAt: new Date().toISOString() }));
+  } catch (error) {
+    console.warn(`⚠️ Não foi possível preparar a confirmação de reinício: ${error.message}`);
+  }
+
+  updateProcess = spawn(process.execPath, [updateScriptPath], {
     cwd: process.cwd(),
-    stdio: 'ignore',
-    detached: true,
-    env: process.env
+    // Usa a mesma saída do npm run update para mostrar backup, clone e erros.
+    stdio: 'inherit',
+    env: { ...process.env, FORCE_COLOR: '1' }
   });
-  updateProcess.unref();
+
+  updateProcess.once('error', async (error) => {
+    updateProcess = null;
+    try { await fs.rm(restartNoticePath, { force: true }); } catch {}
+    await send(sock, from, `❌ Não foi possível iniciar a atualização: ${error.message}`);
+  });
+
+  updateProcess.once('close', async (code) => {
+    updateProcess = null;
+    if (code === 0) {
+      // O launcher start.js detecta a saída e inicia o código recém-atualizado.
+      process.exit(0);
+    }
+    try { await fs.rm(restartNoticePath, { force: true }); } catch {}
+    await send(sock, from, `❌ A atualização não foi concluída. Verifique os detalhes no terminal (código ${code ?? 'desconhecido'}).`);
+  });
 }
 
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
