@@ -27,12 +27,15 @@ Prefixo padrão: `/`.
 - Moderação: `ban`, `kick`, `promover`, `demover`, `add`, `mute`, `desmute`, `tagall`, `hidetag`, `fechar`, `abrir`
 - Proteções: `antilink`, `antiflood`, `antispam`
 - Configuração por grupo: `setregras`, `setprefix`, `resetgrupo`
+- Atualização pelo dono: `atualizar sim` ou `update sim`
 
 Ações de moderação e configuração exigem administrador do grupo. Para selecionar alguém, mencione a pessoa, responda à mensagem dela ou informe o número com DDI.
 
 ## Atualização pelo GitHub
 
 O atualizador original foi preservado e aponta para o repositório Lite. Execute `npm run update`; ele cria backup antes de substituir arquivos.
+
+O dono também pode enviar `atualizar` pelo WhatsApp e confirmar com `atualizar sim`. Comandos inexistentes retornam uma mensagem orientando o uso de `menu`.
 
 A mensagem automática enviada ao dono ao conectar está desativada nesta versão.
 

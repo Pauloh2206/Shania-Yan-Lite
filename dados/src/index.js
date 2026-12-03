@@ -71,71 +71,155 @@ async function getMediaBuffer(media, type) {
   return Buffer.concat(chunks);
 }
 
+async function react(sock, from, message, emoji) {
+  try {
+    await sock.sendMessage(from, { react: { text: emoji, key: message.key } });
+  } catch (error) {
+    console.warn(`[Sticker] Não foi possível enviar reação ${emoji}:`, error.message);
+  }
+}
+
 async function makeSticker(sock, message, from, prefix) {
-  const quoted = unwrapQuoted(message);
-  const image = quoted.imageMessage;
-  const video = quoted.videoMessage;
-  if (!image && !video) {
-    await send(sock, from, `Marque uma imagem ou vídeo de até 9.9 segundos e envie ${prefix}sticker.`, { quoted: message });
-    return;
+  await react(sock, from, message, '⏳');
+  try {
+    const quoted = unwrapQuoted(message);
+    const image = quoted.imageMessage;
+    const video = quoted.videoMessage;
+    if (!image && !video) throw new Error(`Marque uma imagem ou vídeo e envie ${prefix}sticker.`);
+    if (video && Number(video.seconds || 0) > 9.9) throw new Error('O vídeo precisa ter no máximo 9.9 segundos.');
+    const isVideo = Boolean(video);
+    const buffer = await getMediaBuffer(isVideo ? video : image, isVideo ? 'video' : 'image');
+    await sendSticker(sock, from, {
+      sticker: buffer,
+      type: isVideo ? 'video' : 'image',
+      forceSquare: true,
+      packname: 'Shania Yan Lite',
+      author: config.nomebot || 'Shania Yan Lite'
+    }, { quoted: message });
+    await react(sock, from, message, '✅');
+  } catch (error) {
+    await react(sock, from, message, '❌');
+    throw error;
   }
-  if (video && Number(video.seconds || 0) > 9.9) {
-    await send(sock, from, 'O vídeo precisa ter no máximo 9.9 segundos.', { quoted: message });
-    return;
-  }
-  const isVideo = Boolean(video);
-  const buffer = await getMediaBuffer(isVideo ? video : image, isVideo ? 'video' : 'image');
-  await sendSticker(sock, from, {
-    sticker: buffer,
-    type: isVideo ? 'video' : 'image',
-    forceSquare: true,
-    packname: 'Shania Yan Lite',
-    author: config.nomebot || 'Shania Yan Lite'
-  }, { quoted: message });
 }
 
 async function makeAudioSticker(sock, message, from) {
+  const reactScs = emoji => react(sock, from, message, emoji);
+  await reactScs('⏳');
   const quoted = unwrapQuoted(message);
   const video = quoted.videoMessage;
-  if (!video) throw new Error('Marque um vídeo com áudio para criar uma figurinha com som.');
-  if (Number(video.seconds || 0) > 10) throw new Error('O vídeo precisa ter no máximo 10 segundos.');
+  if (!video) throw new Error('Marque um vídeo que tenha áudio para criar uma figurinha com som.');
   if (typeof sock.waUploadToServer !== 'function' || typeof sock.relayMessage !== 'function') {
     throw new Error('A conexão não expõe o suporte necessário para figurinhas com som.');
   }
+
+  const userJid = sock.user?.id || '';
+  const probe = generateWAMessageFromContent(from, {
+    audioStickerMessage: { message: { conversation: 'scs-probe' } }
+  }, { userJid });
+  if (probe.message?.audioStickerMessage?.message?.conversation !== 'scs-probe') {
+    throw new Error('O patch SCS não está aplicado. Reinicie pelo npm start para reaplicar o patch original.');
+  }
+
   const tempDir = path.join(os.tmpdir(), `shania-scs-${crypto.randomUUID()}`);
   await fs.mkdir(tempDir, { recursive: true });
   const input = path.join(tempDir, 'input.mp4');
   const sticker = path.join(tempDir, 'sticker.webp');
   const audio = path.join(tempDir, 'audio.ogg');
-  const run = (bin, args) => new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-    let error = '';
-    child.stderr.on('data', chunk => { error += chunk.toString(); });
-    child.on('error', reject);
-    child.on('close', code => code === 0 ? resolve() : reject(new Error(`${bin} encerrou com código ${code}: ${error.slice(-600)}`)));
+  const run = (bin, args, timeoutMs = 90000) => new Promise((resolve, reject) => {
+    const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs);
+    child.stdout.on('data', chunk => { if (stdout.length < 12000) stdout += chunk.toString(); });
+    child.stderr.on('data', chunk => { if (stderr.length < 12000) stderr += chunk.toString(); });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (timedOut) return reject(new Error(`${bin} excedeu o limite de tempo`));
+      if (code !== 0) return reject(new Error(`${bin} encerrou com código ${code}: ${stderr.slice(-1200)}`));
+      resolve(stdout.trim());
+    });
   });
+
   try {
-    await fs.writeFile(input, await getMediaBuffer(video, 'video'));
-    await run('ffmpeg', ['-y', '-i', input, '-t', '10', '-vf', 'fps=12,scale=512:512:force_original_aspect_ratio=increase,crop=512:512', '-an', '-c:v', 'libwebp', '-loop', '0', '-q:v', '55', '-compression_level', '4', sticker]);
-    await run('ffmpeg', ['-y', '-i', input, '-t', '10', '-vn', '-map', '0:a:0', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'audio', '-f', 'ogg', audio]);
+    const sourceBuffer = await getMediaBuffer(video, 'video');
+    if (!sourceBuffer?.length) throw new Error('Não foi possível baixar o vídeo citado.');
+    if (sourceBuffer.length > 25 * 1024 * 1024) throw new Error('Use um vídeo de até 25 MB.');
+    await fs.writeFile(input, sourceBuffer);
+
+    const audioTrack = await run('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', input], 20000);
+    if (!audioTrack) throw new Error('O vídeo não tem faixa de áudio. Use um vídeo com som.');
+
+    const encoders = await run('ffmpeg', ['-hide_banner', '-encoders'], 20000);
+    const webpEncoder = encoders.includes('libwebp_anim') ? 'libwebp_anim' : 'libwebp';
+    const profiles = [
+      { duration: 10, fps: 15, quality: 70 },
+      { duration: 10, fps: 12, quality: 65 },
+      { duration: 10, fps: 12, quality: 55 },
+      { duration: 8, fps: 12, quality: 50 },
+      { duration: 6, fps: 10, quality: 40 },
+      { duration: 4, fps: 8, quality: 30 },
+      { duration: 3, fps: 6, quality: 20 }
+    ];
+    let selected = null;
+    for (const profile of profiles) {
+      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(profile.duration), '-vf', `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`, '-an', '-c:v', webpEncoder, '-loop', '0', '-q:v', String(profile.quality), '-compression_level', '4', '-threads', '1', sticker]);
+      if ((await fs.stat(sticker)).size <= 990000) { selected = profile; break; }
+    }
+    if (!selected) throw new Error('Não consegui reduzir a figurinha para menos de 1 MB.');
+
     const webpModule = await import('node-webpmux');
     const image = new (webpModule.default || webpModule).Image();
     await image.load(await fs.readFile(sticker));
     const exifJson = Buffer.from(JSON.stringify({ 'sticker-pack-id': 'https://github.com/Pauloh2206/Shania-Yan-Lite', 'sticker-pack-name': 'Shania Yan Lite', 'sticker-pack-publisher': config.nomebot || 'Shania Yan Lite', emojis: ['🎵'] }));
-    const exifHeader = Buffer.from([0x49,0x49,0x2A,0x00,0x08,0x00,0x00,0x00,0x01,0x00,0x41,0x57,0x07,0x00,0x00,0x00,0x00,0x00,0x16,0x00,0x00,0x00]);
-    const exif = Buffer.concat([exifHeader, exifJson]);
+    const exif = Buffer.concat([Buffer.from([0x49,0x49,0x2A,0x00,0x08,0x00,0x00,0x00,0x01,0x00,0x41,0x57,0x07,0x00,0x00,0x00,0x00,0x00,0x16,0x00,0x00,0x00]), exifJson]);
     exif.writeUIntLE(exifJson.length, 14, 4);
     image.exif = exif;
     const stickerBuffer = await image.save(null);
-    const userJid = sock.user?.id || '';
+    if (stickerBuffer.length > 1000000) throw new Error('Os metadados fizeram a figurinha passar de 1 MB.');
+
+    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(selected.duration), '-vn', '-map', '0:a:0', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'audio', '-threads', '1', '-f', 'ogg', audio]);
     const upload = { upload: sock.waUploadToServer, userJid, mediaUploadTimeoutMs: 120000 };
-    const stickerMessage = (await generateWAMessage(from, { sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true }, upload)).message.stickerMessage;
-    const audioMessage = (await generateWAMessage(from, { audio: await fs.readFile(audio), mimetype: 'audio/ogg; codecs=opus', ptt: true }, upload)).message.audioMessage;
+    const stickerPrepared = await generateWAMessage(from, { sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true }, upload);
+    const audioPrepared = await generateWAMessage(from, { audio: await fs.readFile(audio), mimetype: 'audio/ogg; codecs=opus', ptt: true }, upload);
+    const stickerMessage = stickerPrepared.message?.stickerMessage;
+    const audioMessage = audioPrepared.message?.audioMessage;
+    if (!stickerMessage || !audioMessage) throw new Error('Baileys não produziu os metadados de sticker/áudio esperados.');
     const outgoing = generateWAMessageFromContent(from, { audioStickerMessage: { message: { stickerMessage: { ...stickerMessage, audioMessage: { ...audioMessage, ptt: false } } } } }, { userJid });
+    if (!outgoing.message?.audioStickerMessage?.message?.stickerMessage?.audioMessage) throw new Error('O wrapper SCS foi descartado antes do envio.');
     await sock.relayMessage(from, outgoing.message, { messageId: outgoing.key.id });
+    await reactScs('✅');
+  } catch (error) {
+    await reactScs('❌');
+    throw error;
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
+}
+
+async function runGithubUpdate(sock, message, from, args, prefix) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode atualizar o bot.');
+  }
+  if (args[0]?.toLowerCase() !== 'sim') {
+    return send(sock, from, `⚠️ *ATUALIZAÇÃO DO BOT*\n\nA atualização substituirá os arquivos do código e preservará banco de dados, configuração e mídias. Um backup será criado antes.\n\nPara confirmar, envie:\n${prefix}atualizar sim`);
+  }
+  const updateScriptPath = path.join(process.cwd(), 'dados', 'src', '.scripts', 'update.js');
+  try {
+    await fs.access(updateScriptPath);
+  } catch {
+    return send(sock, from, '❌ Script de atualização não encontrado em dados/src/.scripts/update.js.');
+  }
+  await send(sock, from, '🚀 *ATUALIZAÇÃO INICIADA*\n\nO backup será criado e a versão mais recente será baixada do GitHub. O bot poderá ficar indisponível durante o processo.');
+  const updateProcess = spawn(process.execPath, [updateScriptPath], {
+    cwd: process.cwd(),
+    stdio: 'ignore',
+    detached: true,
+    env: process.env
+  });
+  updateProcess.unref();
 }
 
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
@@ -179,6 +263,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
 
   switch (command) {
+    case 'atualizar':
+    case 'update':
+    case 'atualizarbot':
+      return runGithubUpdate(sock, message, from, args, prefix);
     case 'menu': return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
     case 'menugrupo':
     case 'grupomenu': return send(sock, from, await groupMenu(prefix));
@@ -192,8 +280,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'stk':
     case 's': return makeSticker(sock, message, from, prefix);
     case 'scs':
-      await makeAudioSticker(sock, message, from);
-      return send(sock, from, '✅ Figurinha com som enviada.', { quoted: message });
+      return makeAudioSticker(sock, message, from);
     case 'toimg': {
       const quoted = unwrapQuoted(message);
       if (!quoted.stickerMessage) return send(sock, from, `Marque uma figurinha e use ${prefix}toimg.`, { quoted: message });
@@ -258,18 +345,27 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await resetGroup(from);
       return send(sock, from, 'Configurações Lite do grupo restauradas.');
     default:
-      return null;
+      return send(sock, from, `❌ O comando ${prefix}${command} não existe.\n\nUse ${prefix}menu para ver os comandos disponíveis.`);
   }
 }
 
 export default async function ShaniaYanLite(sock, message) {
   if (!message?.message || message.key?.fromMe) return;
   const from = message.key?.remoteJid;
-  if (!from?.endsWith('@g.us')) {
-    return;
-  }
   const body = extractBody(message).trim();
   if (!body) {
+    return;
+  }
+  const defaultPrefix = config.prefixo || '/';
+  if (!from?.endsWith('@g.us')) {
+    if (!body.startsWith(defaultPrefix)) return;
+    const privateParts = body.slice(defaultPrefix.length).trim().split(/\s+/);
+    const privateCommand = (privateParts.shift() || '').toLowerCase();
+    if (!['atualizar', 'update', 'atualizarbot'].includes(privateCommand)) {
+      await send(sock, from, `❌ O comando ${defaultPrefix}${privateCommand} não existe.\n\nNo privado, está disponível ${defaultPrefix}atualizar sim para o dono.`);
+      return;
+    }
+    await runGithubUpdate(sock, message, from, privateParts, defaultPrefix);
     return;
   }
   const group = await getGroup(from);
