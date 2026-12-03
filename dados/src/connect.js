@@ -1024,8 +1024,24 @@ async function checkForLiteUpdate(NazunaSock) {
 
     // A mesma versão só pode gerar um aviso ao dono. Um novo SHA gera um novo aviso.
     if (state.lastNotifiedSha !== status.remoteSha) {
-        const ownerJid = `${numerodono}@s.whatsapp.net`;
-        await NazunaSock.sendMessage(ownerJid, { text: updateText });
+        const ownerJids = [
+            config.lidowner,
+            `${numerodono}@s.whatsapp.net`
+        ].filter((jid, index, list) => jid && list.indexOf(jid) === index);
+        let ownerNotified = false;
+        let lastOwnerError;
+        for (const ownerJid of ownerJids) {
+            try {
+                await NazunaSock.sendMessage(ownerJid, { text: updateText });
+                ownerNotified = true;
+                break;
+            } catch (error) {
+                lastOwnerError = error;
+            }
+        }
+        if (!ownerNotified) {
+            throw lastOwnerError || new Error('Nenhum JID do dono está disponível');
+        }
         patch.lastNotifiedSha = status.remoteSha;
     }
     await writeUpdateState(patch);
@@ -1056,7 +1072,7 @@ async function checkForLiteUpdate(NazunaSock) {
     await writeUpdateState(patch);
 }
 
-const LITE_UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+const LITE_UPDATE_CHECK_INTERVAL = 60 * 1000;
 let liteUpdateCheckInterval = null;
 let liteUpdateCheckRunning = false;
 

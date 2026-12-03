@@ -372,6 +372,77 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
 }
 
+async function privateCommandHandler(sock, message, from, command, args, prefix) {
+  switch (command) {
+    case 'atualizar':
+    case 'update':
+    case 'atualizarbot':
+      return runGithubUpdate(sock, message, from, args, prefix);
+    case 'menu':
+      return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+    case 'moderacao':
+    case 'menumod':
+      return send(sock, from, await moderationMenu(prefix));
+    case 'menufig':
+    case 'menusticker':
+      return send(sock, from, await stickerMenu(prefix));
+    case 'configgrupo':
+      return send(sock, from, await configMenu(prefix));
+    case 'sticker':
+    case 'st':
+    case 'stk':
+    case 's':
+      return makeSticker(sock, message, from, prefix);
+    case 'scs':
+      return makeAudioSticker(sock, message, from);
+    case 'toimg': {
+      const quoted = unwrapQuoted(message);
+      if (!quoted.stickerMessage) return send(sock, from, `Marque uma figurinha e use ${prefix}toimg.`, { quoted: message });
+      const buffer = await getMediaBuffer(quoted.stickerMessage, 'sticker');
+      return sock.sendMessage(from, { image: buffer }, { quoted: message });
+    }
+    case 'rename': {
+      const quoted = unwrapQuoted(message);
+      const text = args.join(' ');
+      if (!quoted.stickerMessage || !text) return send(sock, from, `Use ${prefix}rename Autor/Pacote respondendo a uma figurinha.`, { quoted: message });
+      const [author = '', packname = ''] = text.split('/');
+      const buffer = await getMediaBuffer(quoted.stickerMessage, 'sticker');
+      return sendSticker(sock, from, { sticker: buffer, type: 'image', author, packname }, { quoted: message });
+    }
+    case 'ping':
+      return send(sock, from, 'Shania Yan Lite online.');
+    case 'menugrupo':
+    case 'grupomenu':
+    case 'idgrupo':
+    case 'infogrupo':
+    case 'admins':
+    case 'linkgrupo':
+    case 'regras':
+    case 'tagall':
+    case 'hidetag':
+    case 'ban':
+    case 'kick':
+    case 'promover':
+    case 'promote':
+    case 'demover':
+    case 'demote':
+    case 'add':
+    case 'mute':
+    case 'desmute':
+    case 'antilink':
+    case 'antiflood':
+    case 'antispam':
+    case 'setregras':
+    case 'setprefix':
+    case 'fechar':
+    case 'abrir':
+    case 'resetgrupo':
+      return send(sock, from, '⚠️ Este comando só pode ser usado dentro de um grupo.');
+    default:
+      return send(sock, from, `❌ O comando ${prefix}${command} não existe.\n\nUse ${prefix}menu para ver os comandos disponíveis.`);
+  }
+}
+
 export default async function ShaniaYanLite(sock, message) {
   if (!message?.message || message.key?.fromMe) return;
   const from = message.key?.remoteJid;
@@ -384,11 +455,12 @@ export default async function ShaniaYanLite(sock, message) {
     if (!body.startsWith(defaultPrefix)) return;
     const privateParts = body.slice(defaultPrefix.length).trim().split(/\s+/);
     const privateCommand = (privateParts.shift() || '').toLowerCase();
-    if (!['atualizar', 'update', 'atualizarbot'].includes(privateCommand)) {
-      await send(sock, from, `❌ O comando ${defaultPrefix}${privateCommand} não existe.\n\nNo privado, está disponível ${defaultPrefix}atualizar sim para o dono.`);
-      return;
+    try {
+      await privateCommandHandler(sock, message, from, privateCommand, privateParts, defaultPrefix);
+    } catch (error) {
+      console.error(`Erro no comando privado ${privateCommand}:`, error.stack || error.message);
+      await send(sock, from, 'Não foi possível executar o comando privado.');
     }
-    await runGithubUpdate(sock, message, from, privateParts, defaultPrefix);
     return;
   }
   const group = await getGroup(from);

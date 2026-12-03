@@ -52,7 +52,9 @@ export async function writeUpdateState(patch = {}) {
 
 export async function getVersionStatus() {
   const state = await readUpdateState();
-  const localSha = state.currentSha || await getGitSha();
+  // O Git local é a fonte de verdade. O estado salvo só funciona como
+  // fallback caso a pasta não seja um checkout Git válido.
+  const localSha = await getGitSha() || state.currentSha;
   const remoteSha = await getRemoteSha();
   return {
     localSha: localSha || null,
