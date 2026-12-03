@@ -1106,6 +1106,7 @@ async function checkForLiteUpdate(NazunaSock) {
 const LITE_UPDATE_CHECK_INTERVAL = 60 * 1000;
 let liteUpdateCheckInterval = null;
 let liteUpdateCheckRunning = false;
+let liteUpdateLastErrorAt = 0;
 
 function startLiteUpdateMonitor(NazunaSock) {
     if (liteUpdateCheckInterval) clearInterval(liteUpdateCheckInterval);
@@ -1115,7 +1116,12 @@ function startLiteUpdateMonitor(NazunaSock) {
         try {
             await checkForLiteUpdate(NazunaSock);
         } catch (error) {
-            console.warn(`⚠️ Verificação periódica de atualização indisponível: ${error.message}`);
+            // Falhas transitórias de rede não devem poluir o terminal a cada minuto.
+            const now = Date.now();
+            if (now - liteUpdateLastErrorAt >= 10 * 60 * 1000) {
+                liteUpdateLastErrorAt = now;
+                console.warn(`⚠️ Verificação periódica de atualização indisponível: ${error.message}`);
+            }
         } finally {
             liteUpdateCheckRunning = false;
         }

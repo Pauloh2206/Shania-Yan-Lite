@@ -211,7 +211,9 @@ async function applySCSProtoPatchAutomatically() {
   }
 }
 
-function startBot(codeMode = false) {
+async function startBot(codeMode = false) {
+  // O updater pode reinstalar o Baileys; reaplique o patch antes de cada processo.
+  await applySCSProtoPatchAutomatically();
   const args = ['--expose-gc', CONNECT_FILE];
   if (codeMode) args.push('--code');
 
@@ -241,9 +243,9 @@ function startBot(codeMode = false) {
 
 function restartBot(codeMode) {
   aviso('🔄 Reiniciando o bot em 500ms...');
-  setTimeout(() => {
+  setTimeout(async () => {
     if (botProcess) botProcess.removeAllListeners();
-    startBot(codeMode);
+    await startBot(codeMode);
   }, 500);
 }
 
@@ -308,7 +310,6 @@ async function main() {
     setupGracefulShutdown();
     await displayHeader();
     await checkPrerequisites();
-    await applySCSProtoPatchAutomatically();
     await setupTermuxAutostart();
 
     if (await hasSavedAuthState()) {
