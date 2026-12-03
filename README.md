@@ -23,6 +23,8 @@ Na primeira execução, o inicializador original cria/configura `dados/src/confi
 
 Prefixo padrão: `/`.
 
+Os nomes dos comandos não diferenciam maiúsculas de minúsculas e aceitam acentos ou a forma sem acento; por exemplo, `/moderação` e `/moderacao` funcionam da mesma maneira.
+
 - Informações: `menu`, `ping`, `idgrupo`, `infogrupo`, `admins`, `linkgrupo`, `regras`
 - Moderação: `ban`, `kick`, `promover`, `demover`, `add`, `mute`, `desmute`, `tagall`, `hidetag`, `fechar`, `abrir`
 - Proteções: `antilink`, `antiflood`, `antispam`

@@ -21,6 +21,10 @@ try {
 const recentMessages = new Map();
 let updateProcess = null;
 const normalize = (jid = '') => jid.replace(/:\d+@/, '@').replace(/\D/g, '');
+const normalizeCommand = (command = '') => String(command)
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase();
 const baseJid = (jid = '') => jid.split(':')[0];
 function isOwner(jid = '') {
   let ownerConfig = config;
@@ -652,7 +656,7 @@ export default async function ShaniaYanLite(sock, message) {
   if (!from?.endsWith('@g.us')) {
     if (!body.startsWith(defaultPrefix)) return;
     const privateParts = body.slice(defaultPrefix.length).trim().split(/\s+/);
-    const privateCommand = (privateParts.shift() || '').toLowerCase();
+    const privateCommand = normalizeCommand(privateParts.shift() || '');
     try {
       await privateCommandHandler(sock, message, from, privateCommand, privateParts, defaultPrefix);
     } catch (error) {
@@ -708,7 +712,7 @@ export default async function ShaniaYanLite(sock, message) {
     return;
   }
   const parts = body.slice(prefix.length).trim().split(/\s+/);
-  const command = (parts.shift() || '').toLowerCase();
+  const command = normalizeCommand(parts.shift() || '');
   if (!command) return;
   try {
     await commandHandler(sock, message, metadata, group, from, sender, command, parts, prefix);
