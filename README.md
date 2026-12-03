@@ -37,6 +37,8 @@ O atualizador original foi preservado e aponta para o repositório Lite. Execute
 
 O dono também pode enviar `atualizar` pelo WhatsApp e confirmar com `atualizar sim`. Comandos inexistentes retornam uma mensagem orientando o uso de `menu`.
 
+O updater compara o SHA do commit local com o SHA da branch `main` no GitHub. Quando já está atualizado, ele encerra sem fazer backup, clone, limpeza ou reinstalação. Ao detectar uma versão nova, o bot envia um único aviso ao dono por SHA; o estado fica salvo em `dados/database/updateSave.json` para evitar repetições em reconexões.
+
 A mensagem automática enviada ao dono ao conectar está desativada nesta versão.
 
 ## Desenvolvimento

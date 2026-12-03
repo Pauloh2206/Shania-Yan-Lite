@@ -17,6 +17,7 @@ import axios from 'axios';
 
 import PerformanceOptimizer from './utils/performanceOptimizer.js';
 import RentalExpirationManager from './utils/rentalExpirationManager.js';
+import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -999,6 +1000,36 @@ async function updateOwnerLid(NazunaSock) {
     }
 }
 
+async function checkForLiteUpdate(NazunaSock) {
+    const status = await getVersionStatus();
+    if (!status.remoteSha) return;
+
+    const state = await readUpdateState();
+    const now = new Date().toISOString();
+    if (status.upToDate) {
+        await writeUpdateState({
+            currentSha: status.localSha || status.remoteSha,
+            remoteSha: status.remoteSha,
+            lastCheckedAt: now
+        }).catch(() => {});
+        return;
+    }
+
+    // A mesma versão só pode gerar um aviso. Um novo SHA gera um novo aviso.
+    if (state.lastNotifiedSha === status.remoteSha) return;
+
+    const ownerJid = `${numerodono}@s.whatsapp.net`;
+    await NazunaSock.sendMessage(ownerJid, {
+        text: `🔔 *Atualização disponível para a Shania Yan Lite!*\n\nUma nova versão foi encontrada no GitHub.\n\nAtualize quando quiser com:\n/atualizar sim`
+    });
+    await writeUpdateState({
+        currentSha: status.localSha,
+        remoteSha: status.remoteSha,
+        lastNotifiedSha: status.remoteSha,
+        lastCheckedAt: now
+    });
+}
+
 async function performMigration(NazunaSock) {
     let scanResult;
     try {
@@ -1255,8 +1286,11 @@ async function createBotSocket(authDir) {
                 console.log(`🔄 Conexão aberta. Inicializando sistema de otimização...`);
                 
                 await initializeOptimizedCaches();
-                
+
                 await updateOwnerLid(NazunaSock);
+                await checkForLiteUpdate(NazunaSock).catch((error) => {
+                    console.warn(`⚠️ Verificação de atualização indisponível: ${error.message}`);
+                });
                 await performMigration(NazunaSock);
                 
                 rentalExpirationManager.nazu = NazunaSock;

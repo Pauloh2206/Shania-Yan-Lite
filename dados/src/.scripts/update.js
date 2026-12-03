@@ -5,12 +5,12 @@ import { exec } from 'child_process';
 import os from 'os';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
+import { REPO_URL, getVersionStatus, getGitSha, writeUpdateState } from '../utils/version.js';
 
 const execAsync = promisify(exec);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const REPO_URL = 'https://github.com/Pauloh2206/Shania-Yan-Lite.git';
 // ---------------------------------------
 
 const BACKUP_DIR = path.join(process.cwd(), `backup_${new Date().toISOString().replace(/[:.]/g, '_').replace(/T/, '_')}`);
@@ -569,6 +569,17 @@ try {
  setupGracefulShutdown();
  await displayHeader();
  await checkRequirements();
+
+ const versionStatus = await getVersionStatus();
+ if (versionStatus.upToDate) {
+  printMessage('✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.');
+  return;
+ }
+ if (!versionStatus.remoteSha) {
+  printWarning('⚠️ Não foi possível consultar o commit mais recente do GitHub.');
+  printInfo('📝 A atualização continuará somente após sua confirmação.');
+ }
+
  await confirmUpdate();
 
  // 1. BACKUP (Apenas dados essenciais e config.json)
@@ -612,26 +623,19 @@ try {
   printWarning(`⚠️ Erro ao remover o backup. Ele pode ser deletado manualmente em: ${BACKUP_DIR}`);
  }
 
- // 8. PUXAR LOGS DE VERSÃO
- printMessage('🔄 Buscando informações do último commit...');
+ // 8. Registrar o SHA que foi instalado. Não depende da API do GitHub.
  try {
-  const apiRepo = REPO_URL.replace('https://github.com/', 'https://api.github.com/repos/').replace('.git', '');
-  
-  const response = await fetch(`${apiRepo}/commits?per_page=1`, {
-  headers: { Accept: 'application/vnd.github+json' },
+  const installedSha = await getGitSha(TEMP_DIR) || versionStatus.remoteSha;
+  await writeUpdateState({
+   currentSha: installedSha,
+   remoteSha: installedSha,
+   lastNotifiedSha: installedSha,
+   lastCheckedAt: new Date().toISOString()
   });
-  if (!response.ok) {
-  throw new Error(`Erro ao buscar commits: ${response.status} ${response.statusText}`);
-  }
-  const linkHeader = response.headers.get('link');
-  const NumberUp = linkHeader?.match(/page=(\d+)>;\s*rel="last"/)?.[1];
-  const jsonUp = { total: Number(NumberUp) || 0 };
-  await fs.writeFile(path.join(process.cwd(), 'dados', 'database', 'updateSave.json'), JSON.stringify(jsonUp));
-  printDetail('✅ updateSave.json atualizado.');
-
+  printDetail(`✅ Versão instalada registrada: ${installedSha || 'desconhecida'}.`);
  } catch (error) {
-  printWarning(`⚠️ Não foi possível registrar a versão (updateSave.json): ${error.message}`);
-  printInfo('📝 Sua atualização foi aplicada, mas o arquivo de registro de versão pode estar desatualizado. Se o bot pedir para atualizar de novo, execute o script novamente.');
+  printWarning(`⚠️ Não foi possível registrar o SHA da versão instalada: ${error.message}`);
+  printInfo('📝 A atualização foi aplicada; a próxima verificação tentará registrar a versão novamente.');
  }
 
  printSeparator();

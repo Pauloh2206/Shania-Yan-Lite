@@ -8,6 +8,7 @@ import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromCon
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
 import { sendSticker } from './utils/sticker.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
+import { getVersionStatus } from './utils/version.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 let config = { nomedono: '', numerodono: '', nomebot: 'Shania Yan Lite', prefixo: '/' };
@@ -228,6 +229,12 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   } catch {
     return send(sock, from, '❌ Script de atualização não encontrado em dados/src/.scripts/update.js.');
   }
+
+  const versionStatus = await getVersionStatus();
+  if (versionStatus.upToDate) {
+    return send(sock, from, '✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.');
+  }
+
   await send(sock, from, '🚀 *ATUALIZAÇÃO INICIADA*\n\nO backup será criado e a versão mais recente será baixada do GitHub. O bot poderá ficar indisponível durante o processo.');
   const updateProcess = spawn(process.execPath, [updateScriptPath], {
     cwd: process.cwd(),
