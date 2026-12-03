@@ -5,8 +5,10 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
+import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
 import { sendSticker } from './utils/sticker.js';
+import { youtubeV2Module } from './utils/youtube_v2.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
 import { getVersionStatus } from './utils/version.js';
 
@@ -217,6 +219,66 @@ async function makeAudioSticker(sock, message, from) {
   }
 }
 
+async function makePlay(sock, message, from, query) {
+  if (!query?.trim()) return send(sock, from, '🎵 *YOUTUBE PLAYER* 🎵\n\nDigite o nome da música ou um link do YouTube.');
+
+  try {
+    const yts = (await import('yt-search')).default;
+    await react(sock, from, message, '🔍');
+    const search = await yts(query.trim());
+    const video = search.videos?.[0];
+    if (!video) {
+      await react(sock, from, message, '❌');
+      return send(sock, from, '❌ Não encontrei resultados para essa busca.');
+    }
+
+    await react(sock, from, message, '📥');
+    const result = await youtubeV2Module.download(video.url, video.title);
+    if (!result.ok) {
+      await react(sock, from, message, '❌');
+      return send(sock, from, `❌ ${result.msg}`);
+    }
+
+    let thumbnailBuffer = null;
+    try {
+      if (video.thumbnail) {
+        const thumbnail = await axios.get(video.thumbnail, {
+          responseType: 'arraybuffer',
+          timeout: 10000,
+          maxContentLength: 8 * 1024 * 1024
+        });
+        thumbnailBuffer = Buffer.from(thumbnail.data);
+      }
+    } catch (error) {
+      console.warn('[PLAY] Capa indisponível; enviando somente o áudio:', error.message);
+    }
+
+    if (thumbnailBuffer) {
+      try {
+        const title = String(video.title || 'Música').replace(/\s+/g, ' ').trim();
+        const author = String(video.author?.name || 'YouTube').replace(/\s+/g, ' ').trim();
+        await sock.sendMessage(from, {
+          image: thumbnailBuffer,
+          caption: `🎵 *${title}*\n👤 ${author}\n⏱️ ${video.timestamp || 'Duração desconhecida'}`
+        }, { quoted: message });
+      } catch (error) {
+        console.warn('[PLAY] Não foi possível enviar a capa; continuando com o áudio:', error.message);
+      }
+    }
+
+    await react(sock, from, message, '🎵');
+    return sock.sendMessage(from, {
+      audio: result.buffer,
+      mimetype: 'audio/mpeg',
+      fileName: `${video.title || 'audio'}.mp3`
+    }, { quoted: message });
+  } catch (error) {
+    console.error('Erro Play:', error);
+    await react(sock, from, message, '❌');
+    return send(sock, from, `❌ Erro ao processar o Play: ${error.message}`);
+  }
+}
+
 async function runGithubUpdate(sock, message, from, args, prefix) {
   if (updateProcess) {
     return send(sock, from, '⏳ Já existe uma atualização em andamento. Aguarde a conclusão no terminal.');
@@ -395,6 +457,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'restart':
     case 'reboot':
       return runBotRestart(sock, message, from);
+    case 'play':
+      return makePlay(sock, message, from, args.join(' '));
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
@@ -487,6 +551,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'restart':
     case 'reboot':
       return runBotRestart(sock, message, from);
+    case 'play':
+      return makePlay(sock, message, from, args.join(' '));
     case 'atualizar':
     case 'update':
     case 'atualizarbot':

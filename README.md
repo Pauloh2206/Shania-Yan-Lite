@@ -27,6 +27,7 @@ Prefixo padrão: `/`.
 - Moderação: `ban`, `kick`, `promover`, `demover`, `add`, `mute`, `desmute`, `tagall`, `hidetag`, `fechar`, `abrir`
 - Proteções: `antilink`, `antiflood`, `antispam`
 - Configuração por grupo: `setregras`, `setprefix`, `resetgrupo`
+- Áudio do YouTube: `play nome da música` ou `play link`
 - Atualização/reinício pelo dono: `atualizar sim`, `update sim`, `reiniciar` ou `restart`
 
 Ações de moderação e configuração exigem administrador do grupo. Para selecionar alguém, mencione a pessoa, responda à mensagem dela ou informe o número com DDI.
@@ -40,6 +41,8 @@ O dono também pode enviar `atualizar` pelo WhatsApp e confirmar com `atualizar 
 O updater compara o SHA do commit local com o SHA da branch `main` no GitHub. Quando já está atualizado, ele encerra sem fazer backup, clone, limpeza ou reinstalação. Enquanto o bot estiver conectado, ele verifica novas versões a cada 1 minuto, sem depender de reinicialização ou reconexão. A verificação faz apenas uma consulta leve ao GitHub; a listagem e o aviso aos grupos só acontecem quando existe uma versão nova. Ao detectar uma atualização, envia um único aviso ao dono e um aviso controlado aos grupos em que participa; cada grupo recebe no máximo uma mensagem por SHA. O estado fica salvo em `dados/database/updateSave.json` para evitar repetições e flood.
 
 No privado, funcionam `menu`, `ping`, menus, stickers normais, stickers com som, conversão/renomeação de stickers e `atualizar sim`. Comandos de administração e configurações continuam exclusivos de grupos.
+
+O comando `play` usa o mesmo sistema do bot original: pesquisa com `yt-search` e baixa o áudio com `yt-dlp` e `ffmpeg`. No Termux, instale com `pkg install python ffmpeg && pip install -U yt-dlp`. O comando funciona em grupos e no privado.
 
 A mensagem automática enviada ao dono ao conectar está desativada nesta versão.
 

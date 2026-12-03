@@ -12,6 +12,7 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `👥 ${prefix}menugrupo — gerenciamento`,
     `🛡️ ${prefix}moderacao — moderação`,
     `🖼️ ${prefix}menufig — figurinhas`,
+    `🎵 ${prefix}play música — YouTube`,
     `⚙️ ${prefix}configgrupo — configurações`
   ])}\n\n_${prefix}menu + categoria_`;
 }
