@@ -497,7 +497,9 @@ async function runBotRestart(sock, message, from) {
     messageQueueModule.messageQueue?.stopProcessing?.();
     setTimeout(() => {
       console.log('[RESTART] Reiniciando bot via comando...');
-      process.exit(0);
+      // Encerra pelo handler de shutdown do connect.js. O launcher detecta
+      // o fechamento e inicia novamente, reaplicando o patch SCS antes do Baileys.
+      process.kill(process.pid, 'SIGTERM');
     }, 2000);
   } catch (error) {
     console.error('Erro no comando reiniciar:', error);
