@@ -576,6 +576,9 @@ async function createGroupMessage(NazunaSock, groupMetadata, participants, setti
 // === FIM DA FUNÇÃO createGroupMessage MODIFICADA ===
 
 async function handleGroupParticipantsUpdate(NazunaSock, inf) {
+    // A versão Lite não envia mensagens automáticas de entrada ou saída.
+    return;
+    /*
     try {
         const from = inf.id || inf.jid || (inf.participants && inf.participants.length > 0 ? inf.participants[0].split('@')[0] + '@s.whatsapp.net' : null);
         
@@ -684,6 +687,7 @@ async function handleGroupParticipantsUpdate(NazunaSock, inf) {
     } catch (error) {
         console.error(`❌ Erro em handleGroupParticipantsUpdate: ${error.message}\n${error.stack}`);
     }
+    */
 }
 
 const isValidJid = (str) => /^\d+@s\.whatsapp\.net$/.test(str);

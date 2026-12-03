@@ -67,8 +67,7 @@ function menu(prefix) {
     `${prefix}antilink on/off  ${prefix}antiflood on/off  ${prefix}antispam on/off`,
     '',
     '*Configuração*',
-    `${prefix}setregras texto  ${prefix}setprefix símbolo  ${prefix}welcome on/off`,
-    `${prefix}setwelcome texto  ${prefix}setgoodbye texto  ${prefix}resetgrupo`
+    `${prefix}setregras texto  ${prefix}setprefix símbolo  ${prefix}resetgrupo`
   ].join('\n');
 }
 
@@ -79,8 +78,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const botIsAdmin = admins.some((id) => baseJid(id) === baseJid(botId));
   const adminOnly = new Set([
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
-    'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam', 'welcome', 'goodbye',
-    'setwelcome', 'setgoodbye', 'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo'
+    'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
+    'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo'
   ]);
 
   if (adminOnly.has(command) && !senderIsAdmin) return send(sock, from, 'Somente administradores podem usar este comando.');
@@ -142,22 +141,6 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await updateGroup(from, { [key]: ['on', '1'].includes(value) });
       return send(sock, from, `${command} ${['on', '1'].includes(value) ? 'ativado' : 'desativado'}.`);
     }
-    case 'welcome':
-    case 'goodbye': {
-      const key = command === 'welcome' ? 'welcome' : 'goodbye';
-      const value = args[0]?.toLowerCase();
-      if (!['on', 'off', '1', '0'].includes(value)) return send(sock, from, `Use ${prefix}${command} on ou ${prefix}${command} off.`);
-      await updateGroup(from, { [key]: { ...group[key], enabled: ['on', '1'].includes(value) } });
-      return send(sock, from, `${command} ${['on', '1'].includes(value) ? 'ativado' : 'desativado'}.`);
-    }
-    case 'setwelcome':
-    case 'setgoodbye': {
-      const key = command === 'setwelcome' ? 'welcome' : 'goodbye';
-      const text = args.join(' ').trim();
-      if (!text) return send(sock, from, `Use ${prefix}${command} sua mensagem.`);
-      await updateGroup(from, { [key]: { ...group[key], message: text } });
-      return send(sock, from, 'Mensagem salva.');
-    }
     case 'setregras': {
       const text = args.join(' ').trim();
       if (!text) return send(sock, from, `Use ${prefix}setregras texto das regras.`);
@@ -187,11 +170,22 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 export default async function ShaniaYanLite(sock, message) {
   if (!message?.message || message.key?.fromMe) return;
   const from = message.key?.remoteJid;
-  if (!from?.endsWith('@g.us')) return;
+  if (!from?.endsWith('@g.us')) {
+    console.log(`[Lite] mensagem ignorada: não é grupo (${from || 'JID desconhecido'}).`);
+    return;
+  }
   const body = extractBody(message).trim();
-  if (!body) return;
+  if (!body) {
+    console.log('[Lite] mensagem de grupo sem texto reconhecível.');
+    return;
+  }
+  console.log(`[Lite] processando mensagem do grupo ${from}: ${body}`);
   const group = await getGroup(from);
-  const metadata = await sock.groupMetadata(from);
+  const metadata = await sock.groupMetadata(from).catch((error) => {
+    console.error(`[Lite] erro ao obter metadados de ${from}:`, error.message);
+    return null;
+  });
+  if (!metadata) return;
   const sender = message.key.participant || from;
   const admins = adminList(metadata);
   const senderIsAdmin = isOwner(sender) || admins.some((id) => baseJid(id) === baseJid(sender));
@@ -229,10 +223,14 @@ export default async function ShaniaYanLite(sock, message) {
   }
 
   const prefix = group.prefix || config.prefixo || '/';
-  if (!body.startsWith(prefix)) return;
+  if (!body.startsWith(prefix)) {
+    console.log(`[Lite] mensagem ignorada: prefixo esperado "${prefix}".`);
+    return;
+  }
   const parts = body.slice(prefix.length).trim().split(/\s+/);
   const command = (parts.shift() || '').toLowerCase();
   if (!command) return;
+  console.log(`[Lite] executando comando ${prefix}${command}.`);
   try {
     await commandHandler(sock, message, metadata, group, from, sender, command, parts, prefix);
   } catch (error) {
