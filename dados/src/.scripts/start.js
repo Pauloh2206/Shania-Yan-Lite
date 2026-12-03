@@ -41,6 +41,7 @@ const getVersion = () => {
 };
 
 let botProcess = null;
+let patchRetryTimer = null;
 const version = getVersion();
 
 async function setupTermuxAutostart() {
@@ -111,6 +112,7 @@ function setupGracefulShutdown() {
       botProcess.removeAllListeners();
       botProcess.kill();
     }
+    if (patchRetryTimer) clearTimeout(patchRetryTimer);
     process.exit(0);
   };
 
@@ -207,13 +209,27 @@ async function applySCSProtoPatchAutomatically() {
     mensagem('✅ Patch experimental SCS preparado antes de iniciar o Baileys.');
   } catch (error) {
     aviso(`⚠️ Não consegui aplicar o patch SCS automaticamente: ${error.message}`);
-    aviso('🤖 O bot continuará iniciando; somente o comando scs dependerá deste patch.');
+    throw new Error(`Patch SCS obrigatório não aplicado: ${error.message}`);
   }
 }
 
 async function startBot(codeMode = false) {
   // O updater pode reinstalar o Baileys; reaplique o patch antes de cada processo.
-  await applySCSProtoPatchAutomatically();
+  try {
+    await applySCSProtoPatchAutomatically();
+  } catch (error) {
+    aviso(`🛑 O bot não será iniciado sem o patch SCS: ${error.message}`);
+    aviso('🔁 Nova tentativa automática em 5 segundos...');
+    if (!patchRetryTimer) {
+      patchRetryTimer = setTimeout(() => {
+        patchRetryTimer = null;
+        startBot(codeMode).catch((retryError) => {
+          aviso(`❌ Falha na tentativa de reaplicar o patch SCS: ${retryError.message}`);
+        });
+      }, 5000);
+    }
+    return null;
+  }
   const args = ['--expose-gc', CONNECT_FILE];
   if (codeMode) args.push('--code');
 
