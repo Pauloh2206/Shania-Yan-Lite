@@ -11,6 +11,20 @@ const PACKAGE_PATH = path.join(process.cwd(), 'package.json');
 const CHANGELOG_CACHE = new Map();
 const CHANGE_COUNT_CACHE = new Map();
 
+function formatCommitLine(line) {
+  const normalized = line.trim().replace(/^[-*•]\s*/, '');
+  const knownTranslations = {
+    'handle pending updates and improve ping': 'Corrigido o cálculo de atualizações pendentes e melhorado o comando ping',
+    'show simple commit changelog on updates': 'Adicionado changelog simples nas atualizações',
+    'support multiple changelog items per commit': 'Adicionado suporte a várias alterações em um único commit',
+    'add friendly automatic update versions': 'Adicionada versão amigável automática nas atualizações'
+  };
+  const withoutPrefix = normalized.replace(/^(feat|fix|refactor|perf|docs|chore|remove|delete)\s*:\s*/i, '');
+  const translated = knownTranslations[withoutPrefix.toLowerCase()];
+  if (translated) return translated;
+  return withoutPrefix.charAt(0).toUpperCase() + withoutPrefix.slice(1);
+}
+
 function normalizeFriendlyVersion(value, fallback = '1.0.0') {
   return /^\d+\.\d+\.\d+$/.test(String(value || '')) ? String(value) : fallback;
 }
@@ -69,7 +83,7 @@ export async function getCommitChangelog(baseSha, headSha) {
     for (const commit of data.commits || []) {
       const lines = String(commit.commit?.message || '')
         .split('\n')
-        .map((line) => line.trim().replace(/^[-*•]\s*/, ''))
+        .map(formatCommitLine)
         .filter(Boolean);
       if (lines.length <= 1) {
         if (lines[0]) changelog.push(lines[0]);
