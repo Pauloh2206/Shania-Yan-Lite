@@ -14,15 +14,18 @@ const CHANGE_COUNT_CACHE = new Map();
 function formatCommitLine(line) {
   const normalized = line.trim().replace(/^[-*•]\s*/, '');
   const knownTranslations = {
-    'handle pending updates and improve ping': 'Corrigido o cálculo de atualizações pendentes e melhorado o comando ping',
-    'show simple commit changelog on updates': 'Adicionado changelog simples nas atualizações',
-    'support multiple changelog items per commit': 'Adicionado suporte a várias alterações em um único commit',
-    'add friendly automatic update versions': 'Adicionada versão amigável automática nas atualizações'
+    'handle pending updates and improve ping': [
+      'Corrigido o cálculo de atualizações pendentes',
+      'Melhorado o comando ping'
+    ],
+    'show simple commit changelog on updates': ['Adicionado changelog simples nas atualizações'],
+    'support multiple changelog items per commit': ['Adicionado suporte a várias alterações em um único commit'],
+    'add friendly automatic update versions': ['Adicionada versão amigável automática nas atualizações']
   };
   const withoutPrefix = normalized.replace(/^(feat|fix|refactor|perf|docs|chore|remove|delete)\s*:\s*/i, '');
   const translated = knownTranslations[withoutPrefix.toLowerCase()];
   if (translated) return translated;
-  return withoutPrefix.charAt(0).toUpperCase() + withoutPrefix.slice(1);
+  return [withoutPrefix.charAt(0).toUpperCase() + withoutPrefix.slice(1)];
 }
 
 function normalizeFriendlyVersion(value, fallback = '1.0.0') {
@@ -81,16 +84,15 @@ export async function getCommitChangelog(baseSha, headSha) {
     CHANGE_COUNT_CACHE.set(cacheKey, Array.isArray(data.commits) ? data.commits.length : 0);
     const changelog = [];
     for (const commit of data.commits || []) {
-      const lines = String(commit.commit?.message || '')
+      const rawLines = String(commit.commit?.message || '')
         .split('\n')
-        .map(formatCommitLine)
+        .map((line) => line.trim())
         .filter(Boolean);
-      if (lines.length <= 1) {
-        if (lines[0]) changelog.push(lines[0]);
-      } else {
-        // Com descrição detalhada, cada linha vira uma alteração própria.
-        changelog.push(...lines.slice(1));
-      }
+      const lines = rawLines
+        .slice(rawLines.length > 1 ? 1 : 0)
+        .flatMap(formatCommitLine)
+        .filter(Boolean);
+      changelog.push(...lines);
       if (changelog.length >= 10) break;
     }
     const limitedChangelog = changelog.slice(0, 10);
