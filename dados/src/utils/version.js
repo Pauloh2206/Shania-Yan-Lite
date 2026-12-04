@@ -63,12 +63,23 @@ export async function getCommitChangelog(baseSha, headSha) {
     });
     if (!response.ok) throw new Error(`GitHub compare retornou HTTP ${response.status}`);
     const data = await response.json();
-    const changelog = (data.commits || [])
-      .map((commit) => String(commit.commit?.message || '').split('\n')[0].trim())
-      .filter(Boolean)
-      .slice(0, 5);
-    CHANGELOG_CACHE.set(cacheKey, changelog);
-    return changelog;
+    const changelog = [];
+    for (const commit of data.commits || []) {
+      const lines = String(commit.commit?.message || '')
+        .split('\n')
+        .map((line) => line.trim().replace(/^[-*•]\s*/, ''))
+        .filter(Boolean);
+      if (lines.length <= 1) {
+        if (lines[0]) changelog.push(lines[0]);
+      } else {
+        // Com descrição detalhada, cada linha vira uma alteração própria.
+        changelog.push(...lines.slice(1));
+      }
+      if (changelog.length >= 10) break;
+    }
+    const limitedChangelog = changelog.slice(0, 10);
+    CHANGELOG_CACHE.set(cacheKey, limitedChangelog);
+    return limitedChangelog;
   } catch {
     CHANGELOG_CACHE.set(cacheKey, []);
     return [];
