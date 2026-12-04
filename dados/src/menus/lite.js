@@ -84,6 +84,7 @@ export async function configMenu(prefix = '/') {
     '',
     '*Avisos neste grupo — administradores*',
     `🔔 ${prefix}avisoupdate on/off`,
+    `🌐 ${prefix}avisoupdateglobal on/off — dono`,
     '',
     '*Banner do menu — somente dono*',
     `🖼️ ${prefix}fotomenu (respondendo à mídia)`

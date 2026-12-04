@@ -10,7 +10,7 @@ import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/group
 import { sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
-import { getVersionStatus, readUpdateState } from './utils/version.js';
+import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
@@ -109,6 +109,21 @@ async function runPing(sock, message, from, metadata = null) {
     '│ ✅ Status: *online*',
     '╰━━━━━━━━━━━━━━━━━━━━╯'
   ].join('\n'), { quoted: message });
+}
+
+async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode alterar os avisos globais de atualização.');
+  }
+  const value = String(args[0] || '').toLowerCase();
+  if (!['on', 'off', '1', '0'].includes(value)) {
+    return send(sock, from, `Use ${prefix}avisoupdateglobal on ou ${prefix}avisoupdateglobal off.`);
+  }
+  const enabled = ['on', '1'].includes(value);
+  await writeUpdateState({ globalUpdateNotifications: enabled });
+  return send(sock, from, enabled
+    ? '╭━━━⊱ 🔔 *AVISOS GLOBAIS ATIVADOS* ⊰━━━╮\n│ A instalação voltará a receber\n│ avisos de novas atualizações.\n╰━━━━━━━━━━━━━━━━━━━━╯'
+    : '╭━━━⊱ 🔕 *AVISOS GLOBAIS DESATIVADOS* ⊰━━━╮\n│ Nenhum grupo ou conversa receberá\n│ avisos automáticos de atualização.\n│\n│ Para reativar: /avisoupdateglobal on\n╰━━━━━━━━━━━━━━━━━━━━╯');
 }
 
 async function applySCSBeforeRestart() {
@@ -623,6 +638,11 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
         ? '╭━━━⊱ 🔔 *AVISOS ATIVADOS* ⊰━━━╮\n│ Este grupo voltará a receber\n│ avisos de novas atualizações.\n╰━━━━━━━━━━━━━━━━━━━━╯'
         : '╭━━━⊱ 🔕 *AVISOS DESATIVADOS* ⊰━━━╮\n│ Este grupo não receberá mais\n│ avisos de novas atualizações.\n│\n│ Para reativar: /avisoupdate on\n╰━━━━━━━━━━━━━━━━━━━━╯');
     }
+    case 'avisoupdateglobal':
+    case 'atualizacaoglobal':
+    case 'notificacaoatualizacaoglobal':
+    case 'updateavisosglobal':
+      return setGlobalUpdateNotifications(sock, message, from, args, prefix);
     case 'atualizar':
     case 'update':
     case 'atualizarbot':
@@ -728,6 +748,11 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'update':
     case 'atualizarbot':
       return runGithubUpdate(sock, message, from, args, prefix);
+    case 'avisoupdateglobal':
+    case 'atualizacaoglobal':
+    case 'notificacaoatualizacaoglobal':
+    case 'updateavisosglobal':
+      return setGlobalUpdateNotifications(sock, message, from, args, prefix);
     case 'menu':
       return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
     case 'moderacao':

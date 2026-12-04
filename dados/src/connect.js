@@ -1006,6 +1006,7 @@ async function checkForLiteUpdate(NazunaSock) {
     if (!status.remoteSha) return;
 
     const state = await readUpdateState();
+    if (state.globalUpdateNotifications === false) return;
     const now = new Date().toISOString();
     if (status.upToDate) {
         await writeUpdateState({
