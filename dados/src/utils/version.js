@@ -8,6 +8,7 @@ const execFileAsync = promisify(execFile);
 export const REPO_URL = 'https://github.com/Pauloh2206/Shania-Yan-Lite.git';
 export const STATE_PATH = path.join(process.cwd(), 'dados', 'database', 'updateSave.json');
 const PACKAGE_PATH = path.join(process.cwd(), 'package.json');
+const PUBLIC_VERSION_PATH = path.join(process.cwd(), 'version.json');
 const CHANGELOG_CACHE = new Map();
 const CHANGE_COUNT_CACHE = new Map();
 
@@ -38,6 +39,10 @@ export function incrementFriendlyVersion(value = '1.0.0') {
 }
 
 async function getInitialFriendlyVersion() {
+  try {
+    const publicVersion = JSON.parse(await fs.readFile(PUBLIC_VERSION_PATH, 'utf8'));
+    return normalizeFriendlyVersion(publicVersion.version);
+  } catch {}
   try {
     const packageJson = JSON.parse(await fs.readFile(PACKAGE_PATH, 'utf8'));
     return normalizeFriendlyVersion(packageJson.version);
