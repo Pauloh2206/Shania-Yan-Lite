@@ -643,6 +643,7 @@ try {
    currentSha: installedSha,
    remoteSha: installedSha,
    displayVersion: installedVersion,
+   lastChangelog: versionStatus.changelog,
    lastNotifiedSha: installedSha,
    lastCheckedAt: new Date().toISOString()
   });

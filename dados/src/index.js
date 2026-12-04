@@ -410,7 +410,10 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   }
 
   const targetVersion = versionStatus.nextVersion;
-  await send(sock, from, `🚀 *INICIANDO ATUALIZAÇÃO...*\n\n📦 Versão atual: *${versionStatus.currentVersion}*\n🆕 Nova versão: *${targetVersion}*\n\n⏸️ Pausando o processamento de mensagens...`);
+  const changelogText = versionStatus.changelog.length
+    ? `\n\n📝 *Alterações:*\n${versionStatus.changelog.map((item) => `• ${item}`).join('\n')}`
+    : '';
+  await send(sock, from, `🚀 *INICIANDO ATUALIZAÇÃO...*\n\n📦 Versão atual: *${versionStatus.currentVersion}*\n🆕 Nova versão: *${targetVersion}*${changelogText}\n\n⏸️ Pausando o processamento de mensagens...`);
   let messageQueueModule;
   try {
     messageQueueModule = await import('./connect.js');
@@ -474,7 +477,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   updateProcess.once('close', async (code) => {
     updateProcess = null;
     if (code === 0) {
-      await send(sock, from, `✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
+      await send(sock, from, `✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*${changelogText}\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
       setTimeout(async () => {
         await send(sock, from, '🔄 Reiniciando agora...').catch(() => {});
         setTimeout(() => process.exit(0), 1000);

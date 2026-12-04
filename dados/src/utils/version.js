@@ -8,6 +8,7 @@ const execFileAsync = promisify(execFile);
 export const REPO_URL = 'https://github.com/Pauloh2206/Shania-Yan-Lite.git';
 export const STATE_PATH = path.join(process.cwd(), 'dados', 'database', 'updateSave.json');
 const PACKAGE_PATH = path.join(process.cwd(), 'package.json');
+const CHANGELOG_CACHE = new Map();
 
 function normalizeFriendlyVersion(value, fallback = '1.0.0') {
   return /^\d+\.\d+\.\d+$/.test(String(value || '')) ? String(value) : fallback;
@@ -47,6 +48,35 @@ export async function getRemoteSha() {
   }
 }
 
+export async function getCommitChangelog(baseSha, headSha) {
+  if (!baseSha || !headSha || baseSha === headSha) return [];
+  const cacheKey = `${baseSha}..${headSha}`;
+  if (CHANGELOG_CACHE.has(cacheKey)) return CHANGELOG_CACHE.get(cacheKey);
+
+  const repository = new URL(REPO_URL).pathname.replace(/^\//, '').replace(/\.git$/, '');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(`https://api.github.com/repos/${repository}/compare/${baseSha}...${headSha}`, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Shania-Yan-Lite' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`GitHub compare retornou HTTP ${response.status}`);
+    const data = await response.json();
+    const changelog = (data.commits || [])
+      .map((commit) => String(commit.commit?.message || '').split('\n')[0].trim())
+      .filter(Boolean)
+      .slice(0, 5);
+    CHANGELOG_CACHE.set(cacheKey, changelog);
+    return changelog;
+  } catch {
+    CHANGELOG_CACHE.set(cacheKey, []);
+    return [];
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function readUpdateState() {
   try {
     const state = JSON.parse(await fs.readFile(STATE_PATH, 'utf8'));
@@ -79,12 +109,16 @@ export async function getVersionStatus() {
     state.displayVersion,
     await getInitialFriendlyVersion()
   );
+  const changelog = !remoteSha || !localSha || localSha === remoteSha
+    ? []
+    : await getCommitChangelog(localSha, remoteSha);
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
     upToDate: Boolean(localSha && remoteSha && localSha === remoteSha),
     currentVersion,
     nextVersion: incrementFriendlyVersion(currentVersion),
+    changelog,
     state
   };
 }
