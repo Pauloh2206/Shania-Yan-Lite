@@ -9,6 +9,7 @@ export const REPO_URL = 'https://github.com/Pauloh2206/Shania-Yan-Lite.git';
 export const STATE_PATH = path.join(process.cwd(), 'dados', 'database', 'updateSave.json');
 const PACKAGE_PATH = path.join(process.cwd(), 'package.json');
 const CHANGELOG_CACHE = new Map();
+const CHANGE_COUNT_CACHE = new Map();
 
 function normalizeFriendlyVersion(value, fallback = '1.0.0') {
   return /^\d+\.\d+\.\d+$/.test(String(value || '')) ? String(value) : fallback;
@@ -63,6 +64,7 @@ export async function getCommitChangelog(baseSha, headSha) {
     });
     if (!response.ok) throw new Error(`GitHub compare retornou HTTP ${response.status}`);
     const data = await response.json();
+    CHANGE_COUNT_CACHE.set(cacheKey, Array.isArray(data.commits) ? data.commits.length : 0);
     const changelog = [];
     for (const commit of data.commits || []) {
       const lines = String(commit.commit?.message || '')
@@ -123,12 +125,20 @@ export async function getVersionStatus() {
   const changelog = !remoteSha || !localSha || localSha === remoteSha
     ? []
     : await getCommitChangelog(localSha, remoteSha);
+  const pendingUpdates = !remoteSha || !localSha || localSha === remoteSha
+    ? 0
+    : Math.max(1, CHANGE_COUNT_CACHE.get(`${localSha}..${remoteSha}`) || 1);
+  let nextVersion = currentVersion;
+  for (let index = 0; index < pendingUpdates; index += 1) {
+    nextVersion = incrementFriendlyVersion(nextVersion);
+  }
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
     upToDate: Boolean(localSha && remoteSha && localSha === remoteSha),
     currentVersion,
-    nextVersion: incrementFriendlyVersion(currentVersion),
+    nextVersion,
+    pendingUpdates,
     changelog,
     state
   };

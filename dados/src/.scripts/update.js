@@ -638,7 +638,7 @@ try {
  // 8. Registrar o SHA que foi instalado. Não depende da API do GitHub.
  try {
   const installedSha = await getGitSha(TEMP_DIR) || versionStatus.remoteSha;
-  const installedVersion = incrementFriendlyVersion(versionStatus.currentVersion);
+  const installedVersion = versionStatus.nextVersion || incrementFriendlyVersion(versionStatus.currentVersion);
   await writeUpdateState({
    currentSha: installedSha,
    remoteSha: installedSha,

@@ -10,7 +10,7 @@ import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/group
 import { sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
-import { getVersionStatus } from './utils/version.js';
+import { getVersionStatus, readUpdateState } from './utils/version.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
@@ -82,6 +82,33 @@ function targetFromMessage(message, args = []) {
 
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
+}
+
+async function runPing(sock, message, from, metadata = null) {
+  const startedAt = Date.now();
+  const state = await readUpdateState();
+  const version = state.displayVersion || '1.0.0';
+  const memory = process.memoryUsage();
+  const uptimeSeconds = Math.floor(process.uptime());
+  const hours = Math.floor(uptimeSeconds / 3600);
+  const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+  const seconds = uptimeSeconds % 60;
+  const scopeLines = metadata?.subject
+    ? [`│ 👥 Grupo: *${metadata.subject}*`, `│ 👤 Membros: *${metadata.participants?.length || 0}*`]
+    : ['│ 💬 Conversa privada'];
+  return send(sock, from, [
+    '╭━━━⊱ 🏓 *PONG* ⊰━━━╮',
+    '│',
+    '│ 🤖 *Shania Yan Lite*',
+    `│ 📦 Versão: *${version}*`,
+    `│ ⏱️ Uptime: *${hours}h ${minutes}m ${seconds}s*`,
+    `│ ⚡ Latência: *${Date.now() - startedAt}ms*`,
+    `│ 🧠 Memória: *${Math.round(memory.rss / 1024 / 1024)} MB*`,
+    ...scopeLines,
+    '│',
+    '│ ✅ Status: *online*',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n'), { quoted: message });
 }
 
 async function applySCSBeforeRestart() {
@@ -628,7 +655,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       const buffer = await getMediaBuffer(quoted.stickerMessage, 'sticker');
       return sendSticker(sock, from, { sticker: buffer, type: 'image', author, packname }, { quoted: message });
     }
-    case 'ping': return send(sock, from, 'Shania Yan Lite online.');
+    case 'ping': return runPing(sock, message, from, metadata);
     case 'idgrupo': return send(sock, from, `ID do grupo:\n${from}`);
     case 'infogrupo': return send(sock, from, `*${metadata.subject}*\nMembros: ${metadata.participants.length}\nCriado em: ${metadata.creation ? new Date(metadata.creation * 1000).toLocaleString('pt-BR') : 'indisponível'}`);
     case 'admins': {
@@ -733,7 +760,7 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return sendSticker(sock, from, { sticker: buffer, type: 'image', author, packname }, { quoted: message });
     }
     case 'ping':
-      return send(sock, from, 'Shania Yan Lite online.');
+      return runPing(sock, message, from);
     case 'menugrupo':
     case 'grupomenu':
     case 'idgrupo':
