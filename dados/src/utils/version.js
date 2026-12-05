@@ -167,10 +167,11 @@ export async function getVersionStatus() {
   const localSha = await getGitSha() || state.currentSha;
   const remoteSha = await getRemoteSha();
   const remoteVersion = await getRemoteFriendlyVersion();
-  const currentVersion = normalizeFriendlyVersion(
-    state.displayVersion,
-    await getInitialFriendlyVersion()
-  );
+  const localPublicVersion = await getInitialFriendlyVersion();
+  const savedVersion = normalizeFriendlyVersion(state.displayVersion, localPublicVersion);
+  const currentVersion = compareFriendlyVersions(savedVersion, localPublicVersion) >= 0
+    ? savedVersion
+    : localPublicVersion;
   const changelog = !remoteSha || !localSha || localSha === remoteSha
     ? []
     : await getCommitChangelog(localSha, remoteSha);
