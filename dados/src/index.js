@@ -21,13 +21,15 @@ try {
 
 const recentMessages = new Map();
 const pendingConfirmations = new Map();
+const commandActivity = new Map();
 let updateProcess = null;
-const normalize = (jid = '') => jid.replace(/:\d+@/, '@').replace(/\D/g, '');
+let updateStarting = false;
 const normalizeCommand = (command = '') => String(command)
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase();
 const baseJid = (jid = '') => jid.split(':')[0];
+const canonicalJid = (jid = '') => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
 function isOwner(jid = '') {
   let ownerConfig = config;
   try {
@@ -35,15 +37,15 @@ function isOwner(jid = '') {
     // Ler o arquivo aqui mantém a permissão sincronizada sem alterar a conexão.
     ownerConfig = { ...config, ...JSON.parse(fsSync.readFileSync(configPath, 'utf8')) };
   } catch {}
-  const candidate = String(jid || '').split(':')[0];
+  const candidate = canonicalJid(jid);
   const configuredNumber = String(ownerConfig.numerodono || '').replace(/\D/g, '');
-  const candidateNumber = normalize(candidate);
-  if (configuredNumber && candidateNumber === configuredNumber) return true;
+  const [candidateId = '', candidateDomain = ''] = candidate.split('@');
+  if (/^\d{10,15}$/.test(configuredNumber)
+    && ['s.whatsapp.net', 'c.us'].includes(candidateDomain)
+    && candidateId === configuredNumber) return true;
 
-  const configuredLid = String(ownerConfig.lidowner || '').split(':')[0];
-  if (!configuredLid) return false;
-  return candidate === configuredLid
-    || candidate.split('@')[0] === configuredLid.split('@')[0];
+  const configuredLid = canonicalJid(ownerConfig.lidowner || '');
+  return /^\d+@lid$/.test(configuredLid) && candidate === configuredLid;
 }
 const mention = (jid = '') => `@${jid.split('@')[0].split(':')[0]}`;
 
@@ -62,6 +64,18 @@ function extractBody(message) {
     || content.imageMessage?.caption
     || content.videoMessage?.caption
     || '';
+}
+
+function isForwardedMessage(message) {
+  const content = unwrapMessage(message?.message || {});
+  const messageTypes = [
+    'extendedTextMessage', 'imageMessage', 'videoMessage', 'audioMessage',
+    'documentMessage', 'stickerMessage'
+  ];
+  return messageTypes.some((type) => {
+    const contextInfo = content[type]?.contextInfo;
+    return Boolean(contextInfo?.isForwarded || Number(contextInfo?.forwardingScore || 0) > 0);
+  });
 }
 
 function quotedParticipant(message) {
@@ -83,6 +97,33 @@ function targetFromMessage(message, args = []) {
 
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
+}
+
+async function allowCommand(sock, from, sender) {
+  const key = `${from}|${canonicalJid(sender || from)}`;
+  const now = Date.now();
+  const current = commandActivity.get(key) || { timestamps: [], blockedUntil: 0, warningSent: false };
+  if (current.blockedUntil > now) {
+    if (!current.warningSent) {
+      current.warningSent = true;
+      await send(sock, from, '⛔ Comandos bloqueados temporariamente por excesso de tentativas. Tente novamente em cerca de 1 minuto.');
+    }
+    commandActivity.set(key, current);
+    return false;
+  }
+
+  current.timestamps = current.timestamps.filter((timestamp) => now - timestamp < 10_000);
+  current.timestamps.push(now);
+  if (current.timestamps.length > 8) {
+    current.timestamps = [];
+    current.blockedUntil = now + 60_000;
+    current.warningSent = false;
+    commandActivity.set(key, current);
+    return allowCommand(sock, from, sender);
+  }
+  current.warningSent = false;
+  commandActivity.set(key, current);
+  return true;
 }
 
 async function requireSensitiveConfirmation(sock, message, from, sender, command, args, description, prefix) {
@@ -479,7 +520,7 @@ async function makePlay(sock, message, from, query) {
 }
 
 async function runGithubUpdate(sock, message, from, args, prefix) {
-  if (updateProcess) {
+  if (updateProcess || updateStarting) {
     return send(sock, from, '⏳ Já existe uma atualização em andamento. Aguarde a conclusão no terminal.');
   }
   if (!isOwner(message.key?.participant || from)) {
@@ -488,15 +529,25 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   if (args[0]?.toLowerCase() !== 'sim') {
     return send(sock, from, `⚠️ *ATUALIZAÇÃO DO BOT*\n\nA atualização substituirá os arquivos do código e preservará banco de dados, configuração e mídias. Um backup será criado antes.\n\nPara confirmar, envie:\n${prefix}atualizar sim`);
   }
+  updateStarting = true;
   const updateScriptPath = path.join(process.cwd(), 'dados', 'src', '.scripts', 'update.js');
   try {
     await fs.access(updateScriptPath);
   } catch {
+    updateStarting = false;
     return send(sock, from, '❌ Script de atualização não encontrado em dados/src/.scripts/update.js.');
   }
 
-  const versionStatus = await getVersionStatus();
+  let versionStatus;
+  try {
+    versionStatus = await getVersionStatus();
+  } catch (error) {
+    updateStarting = false;
+    console.error('[UPDATE] Falha ao consultar a versão:', error);
+    return send(sock, from, '❌ Não foi possível consultar a versão disponível no GitHub.');
+  }
   if (versionStatus.upToDate) {
+    updateStarting = false;
     return send(sock, from, `✅ O Shania Yan Lite já está atualizado com a última versão do GitHub.\n\n📦 Versão instalada: *${versionStatus.currentVersion}*`);
   }
 
@@ -532,6 +583,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     env: { ...process.env, FORCE_COLOR: '1' },
     detached: false
   });
+  updateStarting = false;
 
   const progressSent = new Set();
   updateProcess.stdout.on('data', (data) => {
@@ -559,6 +611,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   updateProcess.stderr.on('data', (data) => process.stderr.write(data));
 
   updateProcess.once('error', async (error) => {
+    updateStarting = false;
     updateProcess = null;
     try { await fs.rm(restartNoticePath, { force: true }); } catch {}
     messageQueueModule?.messageQueue?.resume?.();
@@ -566,6 +619,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   });
 
   updateProcess.once('close', async (code) => {
+    updateStarting = false;
     updateProcess = null;
     if (code === 0) {
       await send(sock, from, `✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*${changelogText}\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
@@ -895,6 +949,11 @@ export default async function ShaniaYanLite(sock, message) {
     if (!body.startsWith(defaultPrefix)) return;
     const privateParts = body.slice(defaultPrefix.length).trim().split(/\s+/);
     const privateCommand = normalizeCommand(privateParts.shift() || '');
+    const privateSender = message.key?.participant || from;
+    if (isForwardedMessage(message) && isOwner(privateSender)) {
+      return send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
+    }
+    if (!(await allowCommand(sock, from, privateSender))) return;
     try {
       await privateCommandHandler(sock, message, from, privateCommand, privateParts, defaultPrefix);
     } catch (error) {
@@ -952,6 +1011,11 @@ export default async function ShaniaYanLite(sock, message) {
   const parts = body.slice(prefix.length).trim().split(/\s+/);
   const command = normalizeCommand(parts.shift() || '');
   if (!command) return;
+  if (isForwardedMessage(message) && isOwner(sender)) {
+    await send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
+    return;
+  }
+  if (!(await allowCommand(sock, from, sender))) return;
   try {
     await commandHandler(sock, message, metadata, group, from, sender, command, parts, prefix);
   } catch (error) {
