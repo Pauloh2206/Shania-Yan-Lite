@@ -34,8 +34,17 @@ function normalizeFriendlyVersion(value, fallback = '1.0.0') {
 }
 
 export function incrementFriendlyVersion(value = '1.0.0') {
-  const [major, minor, patch] = normalizeFriendlyVersion(value).split('.').map(Number);
-  return `${major}.${minor}.${patch + 1}`;
+  let [major, minor, patch] = normalizeFriendlyVersion(value).split('.').map(Number);
+  patch += 1;
+  if (patch >= 10) {
+    patch = 0;
+    minor += 1;
+  }
+  if (minor >= 10) {
+    minor = 0;
+    major += 1;
+  }
+  return `${major}.${minor}.${patch}`;
 }
 
 export function compareFriendlyVersions(left, right) {
