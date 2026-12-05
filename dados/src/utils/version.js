@@ -38,6 +38,15 @@ export function incrementFriendlyVersion(value = '1.0.0') {
   return `${major}.${minor}.${patch + 1}`;
 }
 
+export function compareFriendlyVersions(left, right) {
+  const leftParts = normalizeFriendlyVersion(left).split('.').map(Number);
+  const rightParts = normalizeFriendlyVersion(right).split('.').map(Number);
+  for (let index = 0; index < 3; index += 1) {
+    if (leftParts[index] !== rightParts[index]) return leftParts[index] > rightParts[index] ? 1 : -1;
+  }
+  return 0;
+}
+
 async function getInitialFriendlyVersion() {
   try {
     const publicVersion = JSON.parse(await fs.readFile(PUBLIC_VERSION_PATH, 'utf8'));
@@ -168,8 +177,10 @@ export async function getVersionStatus() {
   const pendingUpdates = !remoteSha || !localSha || localSha === remoteSha
     ? 0
     : Math.max(1, CHANGE_COUNT_CACHE.get(`${localSha}..${remoteSha}`) || 1);
-  const nextVersion = remoteVersion
-    || (pendingUpdates > 0 ? incrementFriendlyVersion(currentVersion) : currentVersion);
+  const remoteIsNewer = remoteVersion && compareFriendlyVersions(remoteVersion, currentVersion) > 0;
+  const nextVersion = remoteIsNewer
+    ? remoteVersion
+    : (remoteVersion ? currentVersion : (pendingUpdates > 0 ? incrementFriendlyVersion(currentVersion) : currentVersion));
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
@@ -177,6 +188,7 @@ export async function getVersionStatus() {
     currentVersion,
     nextVersion,
     remoteVersion,
+    remoteIsNewer: Boolean(remoteIsNewer),
     pendingUpdates,
     changelog,
     state

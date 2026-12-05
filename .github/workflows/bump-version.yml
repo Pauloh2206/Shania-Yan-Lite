@@ -1,0 +1,52 @@
+name: Incrementar versão pública
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - version.json
+  workflow_dispatch:
+
+concurrency:
+  group: public-version-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  bump-version:
+    if: ${{ !contains(github.event.head_commit.message, '[skip version]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Incrementar patch da versão
+        id: version
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'version.json';
+          const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const match = String(data.version || '').match(/^(\d+)\.(\d+)\.(\d+)$/);
+          if (!match) throw new Error(`Versão inválida no ${path}: ${data.version}`);
+          const next = `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
+          data.version = next;
+          fs.writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${next}\n`);
+          NODE
+
+      - name: Publicar nova versão
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git commit -m "Atualizada versão pública para ${VERSION} [skip version]"
+          git push
