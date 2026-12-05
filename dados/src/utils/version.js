@@ -84,15 +84,29 @@ export async function getRemoteFriendlyVersion() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch('https://raw.githubusercontent.com/Pauloh2206/Shania-Yan-Lite/main/version.json', {
-      headers: { Accept: 'application/json', 'User-Agent': 'Shania-Yan-Lite' },
+    const response = await fetch('https://api.github.com/repos/Pauloh2206/Shania-Yan-Lite/contents/version.json?ref=main', {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'Shania-Yan-Lite'
+      },
       signal: controller.signal
     });
     if (!response.ok) throw new Error(`version.json remoto retornou HTTP ${response.status}`);
     const data = await response.json();
-    return normalizeFriendlyVersion(data?.version, null);
+    const content = Buffer.from(String(data?.content || '').replace(/\s/g, ''), 'base64').toString('utf8');
+    return normalizeFriendlyVersion(JSON.parse(content)?.version, null);
   } catch {
-    return null;
+    try {
+      const fallback = await fetch(`https://raw.githubusercontent.com/Pauloh2206/Shania-Yan-Lite/main/version.json?ts=${Date.now()}`, {
+        headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', 'User-Agent': 'Shania-Yan-Lite' },
+        signal: controller.signal
+      });
+      if (!fallback.ok) return null;
+      return normalizeFriendlyVersion((await fallback.json())?.version, null);
+    } catch {
+      return null;
+    }
   } finally {
     clearTimeout(timeout);
   }
