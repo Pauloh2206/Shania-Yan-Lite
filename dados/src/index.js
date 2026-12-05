@@ -20,6 +20,7 @@ try {
 } catch {}
 
 const recentMessages = new Map();
+const pendingConfirmations = new Map();
 let updateProcess = null;
 const normalize = (jid = '') => jid.replace(/:\d+@/, '@').replace(/\D/g, '');
 const normalizeCommand = (command = '') => String(command)
@@ -82,6 +83,40 @@ function targetFromMessage(message, args = []) {
 
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
+}
+
+async function requireSensitiveConfirmation(sock, message, from, sender, command, args, description, prefix) {
+  const key = `${from}|${baseJid(sender || from)}|${command}`;
+  const confirms = String(args.at(-1) || '').toLowerCase() === 'sim';
+  const actionArgs = confirms ? args.slice(0, -1) : args;
+  const fingerprint = actionArgs.join(' ').trim();
+  const pending = pendingConfirmations.get(key);
+
+  if (confirms) {
+    if (!pending || pending.expiresAt <= Date.now() || pending.fingerprint !== fingerprint) {
+      pendingConfirmations.delete(key);
+      await send(sock, from, `⚠️ Nenhuma confirmação válida para ${prefix}${command}. Envie o comando sem *sim* primeiro.`);
+      return false;
+    }
+    pendingConfirmations.delete(key);
+    return true;
+  }
+
+  if (pending?.timer) clearTimeout(pending.timer);
+  const expiresAt = Date.now() + 60 * 1000;
+  const timer = setTimeout(() => pendingConfirmations.delete(key), 60 * 1000);
+  timer.unref?.();
+  pendingConfirmations.set(key, { fingerprint, expiresAt, timer });
+  await send(sock, from, [
+    '⚠️ *CONFIRMAÇÃO NECESSÁRIA*',
+    '',
+    description,
+    '',
+    `Para confirmar, envie: *${prefix}${command}${fingerprint ? ` ${fingerprint}` : ''} sim*`,
+    '',
+    'A confirmação expira em 60 segundos e só funciona para quem solicitou a ação.'
+  ].join('\n'));
+  return false;
 }
 
 async function runPing(sock, message, from, metadata = null) {
@@ -735,9 +770,21 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await sock.groupSettingUpdate(from, command === 'fechar' ? 'announcement' : 'not_announcement');
       return send(sock, from, command === 'fechar' ? 'Grupo fechado.' : 'Grupo aberto.');
     }
-    case 'resetgrupo':
+    case 'resetgrupo': {
+      const confirmed = await requireSensitiveConfirmation(
+        sock,
+        message,
+        from,
+        sender,
+        command,
+        args,
+        'Todas as configurações Lite deste grupo serão restauradas para o padrão, incluindo prefixo, regras, moderação, silenciamentos e avisos de atualização.',
+        prefix
+      );
+      if (!confirmed) return;
       await resetGroup(from);
       return send(sock, from, 'Configurações Lite do grupo restauradas.');
+    }
     default:
       return send(sock, from, `❌ O comando ${prefix}${command} não existe.\n\nUse ${prefix}menu para ver os comandos disponíveis.`);
   }
