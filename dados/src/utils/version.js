@@ -71,6 +71,24 @@ export async function getRemoteSha() {
   }
 }
 
+export async function getRemoteFriendlyVersion() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch('https://raw.githubusercontent.com/Pauloh2206/Shania-Yan-Lite/main/version.json', {
+      headers: { Accept: 'application/json', 'User-Agent': 'Shania-Yan-Lite' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`version.json remoto retornou HTTP ${response.status}`);
+    const data = await response.json();
+    return normalizeFriendlyVersion(data?.version, null);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function getCommitChangelog(baseSha, headSha) {
   if (!baseSha || !headSha || baseSha === headSha) return [];
   const cacheKey = `${baseSha}..${headSha}`;
@@ -139,6 +157,7 @@ export async function getVersionStatus() {
   // fallback caso a pasta não seja um checkout Git válido.
   const localSha = await getGitSha() || state.currentSha;
   const remoteSha = await getRemoteSha();
+  const remoteVersion = await getRemoteFriendlyVersion();
   const currentVersion = normalizeFriendlyVersion(
     state.displayVersion,
     await getInitialFriendlyVersion()
@@ -149,16 +168,15 @@ export async function getVersionStatus() {
   const pendingUpdates = !remoteSha || !localSha || localSha === remoteSha
     ? 0
     : Math.max(1, CHANGE_COUNT_CACHE.get(`${localSha}..${remoteSha}`) || 1);
-  let nextVersion = currentVersion;
-  for (let index = 0; index < pendingUpdates; index += 1) {
-    nextVersion = incrementFriendlyVersion(nextVersion);
-  }
+  const nextVersion = remoteVersion
+    || (pendingUpdates > 0 ? incrementFriendlyVersion(currentVersion) : currentVersion);
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
     upToDate: Boolean(localSha && remoteSha && localSha === remoteSha),
     currentVersion,
     nextVersion,
+    remoteVersion,
     pendingUpdates,
     changelog,
     state
