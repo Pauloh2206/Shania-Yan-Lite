@@ -9,6 +9,18 @@ import ffmpeg from 'fluent-ffmpeg';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function createStickerMetadata({ userName = 'Usuário', botName = 'Shania Yan Lite', ownerName = 'Dono' } = {}) {
+  const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').trim();
+  const user = clean(userName) || 'Usuário';
+  const bot = clean(botName) || 'Shania Yan Lite';
+  const owner = clean(ownerName) || 'Dono';
+
+  return {
+    packname: 'Shania Yan Lite',
+    author: `👤 Usuário: ${user}\n🤖 Bot: ${bot}\n👑 Dono: ${owner}`
+  };
+}
+
 // Diretório temporário
 function ensureTmpDir() {
   const tmpDir = path.join(path.dirname(__filename), "../../../database/tmp");
@@ -136,10 +148,10 @@ async function writeExif(webpBuffer, metadata) {
     const img = new webp.Image();
     await img.load(webpBuffer);
     const json = {
-      "sticker-pack-id": "https://github.com/hiudyy",
+      "sticker-pack-id": "https://github.com/Pauloh2206/Shania-Yan-Lite",
       "sticker-pack-name": metadata.packname || "",
       "sticker-pack-publisher": metadata.author || "",
-      "emojis": ["NazuninhaBot"]
+      "emojis": ["✨"]
     };
     const exifAttr = Buffer.from([
       0x49, 0x49, 0x2A, 0x00,
@@ -205,4 +217,4 @@ const sendSticker = async (nazu, jid, {
   return webpBuffer;
 };
 
-export { sendSticker };
+export { createStickerMetadata, sendSticker };

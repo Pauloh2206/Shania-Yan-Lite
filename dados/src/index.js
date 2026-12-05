@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
 import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
-import { sendSticker } from './utils/sticker.js';
+import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
@@ -259,12 +259,16 @@ async function makeSticker(sock, message, from, prefix) {
     if (video && Number(video.seconds || 0) > 9.9) throw new Error('O vídeo precisa ter no máximo 9.9 segundos.');
     const isVideo = Boolean(video);
     const buffer = await getMediaBuffer(isVideo ? video : image, isVideo ? 'video' : 'image');
+    const stickerMetadata = createStickerMetadata({
+      userName: message.pushName || 'Usuário',
+      botName: config.nomebot || 'Shania Yan Lite',
+      ownerName: config.nomedono || 'Dono'
+    });
     await sendSticker(sock, from, {
       sticker: buffer,
       type: isVideo ? 'video' : 'image',
       forceSquare: true,
-      packname: 'Shania Yan Lite',
-      author: config.nomebot || 'Shania Yan Lite'
+      ...stickerMetadata
     }, { quoted: message });
     await react(sock, from, message, '✅');
   } catch (error) {
@@ -343,7 +347,17 @@ async function makeAudioSticker(sock, message, from) {
     const webpModule = await import('node-webpmux');
     const image = new (webpModule.default || webpModule).Image();
     await image.load(await fs.readFile(sticker));
-    const exifJson = Buffer.from(JSON.stringify({ 'sticker-pack-id': 'https://github.com/Pauloh2206/Shania-Yan-Lite', 'sticker-pack-name': 'Shania Yan Lite', 'sticker-pack-publisher': config.nomebot || 'Shania Yan Lite', emojis: ['🎵'] }));
+    const stickerMetadata = createStickerMetadata({
+      userName: message.pushName || 'Usuário',
+      botName: config.nomebot || 'Shania Yan Lite',
+      ownerName: config.nomedono || 'Dono'
+    });
+    const exifJson = Buffer.from(JSON.stringify({
+      'sticker-pack-id': 'https://github.com/Pauloh2206/Shania-Yan-Lite',
+      'sticker-pack-name': stickerMetadata.packname,
+      'sticker-pack-publisher': stickerMetadata.author,
+      emojis: ['🎵']
+    }));
     const exif = Buffer.concat([Buffer.from([0x49,0x49,0x2A,0x00,0x08,0x00,0x00,0x00,0x01,0x00,0x41,0x57,0x07,0x00,0x00,0x00,0x00,0x00,0x16,0x00,0x00,0x00]), exifJson]);
     exif.writeUIntLE(exifJson.length, 14, 4);
     image.exif = exif;
