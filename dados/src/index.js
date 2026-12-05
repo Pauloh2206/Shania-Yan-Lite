@@ -320,7 +320,7 @@ async function makeAudioSticker(sock, message, from) {
   try {
     const sourceBuffer = await getMediaBuffer(video, 'video');
     if (!sourceBuffer?.length) throw new Error('Não foi possível baixar o vídeo citado.');
-    if (sourceBuffer.length > 25 * 1024 * 1024) throw new Error('Use um vídeo de até 25 MB.');
+    if (sourceBuffer.length > 50 * 1024 * 1024) throw new Error('Use um vídeo de até 50 MB.');
     await fs.writeFile(input, sourceBuffer);
 
     const audioTrack = await run('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', input], 20000);
