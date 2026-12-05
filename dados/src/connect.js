@@ -1001,6 +1001,54 @@ async function updateOwnerLid(NazunaSock) {
     }
 }
 
+async function notifyOwnerAboutFreshInstallation(NazunaSock) {
+    const state = await readUpdateState();
+    if (state.installationNoticeSent === true) return;
+
+    // Instalações antigas já possuem histórico local. Marcar sem enviar evita
+    // que uma atualização do código dispare o aviso como se fosse instalação nova.
+    if (state.currentSha || state.displayVersion || state.repository) {
+        await writeUpdateState({ installationNoticeSent: true }).catch(() => {});
+        return;
+    }
+
+    const ownerJids = [
+        config.lidowner,
+        `${numerodono}@s.whatsapp.net`
+    ].filter((jid, index, list) => jid && list.indexOf(jid) === index);
+    const text = [
+        '╭━━━⊱ ℹ️ *CONFIGURAÇÃO INICIAL* ⊰━━━╮',
+        '│',
+        `│ Olá, *${nomedono || 'dono'}*!`,
+        '│',
+        '│ Esta instalação está configurada para',
+        '│ receber avisos de novas atualizações.',
+        '│',
+        '│ 🔔 Os avisos começam ativados:',
+        '│ • Nos grupos em que o bot participa;',
+        '│ • No privado do dono.',
+        '│',
+        '│ Manter o bot atualizado ajuda a receber',
+        '│ correções, melhorias e atualizações de',
+        '│ segurança. A decisão de atualizar é sua.',
+        '│',
+        '│ Grupo: `/avisoupdate off` ou `/avisoupdate on`',
+        '│ Global: `/avisoupdateglobal off` ou `/avisoupdateglobal on`',
+        '│',
+        '╰━━━━━━━━━━━━━━━━━━━━╯'
+    ].join('\n');
+
+    for (const ownerJid of ownerJids) {
+        try {
+            await NazunaSock.sendMessage(ownerJid, { text });
+            await writeUpdateState({ installationNoticeSent: true });
+            return;
+        } catch (error) {
+            console.warn(`⚠️ Não foi possível enviar o aviso inicial ao dono (${ownerJid}): ${error.message}`);
+        }
+    }
+}
+
 async function checkForLiteUpdate(NazunaSock) {
     const status = await getVersionStatus();
     if (!status.remoteSha) return;
@@ -1403,6 +1451,7 @@ async function createBotSocket(authDir) {
                 await initializeOptimizedCaches();
 
                 await updateOwnerLid(NazunaSock);
+                await notifyOwnerAboutFreshInstallation(NazunaSock);
                 await checkForLiteUpdate(NazunaSock).catch((error) => {
                     console.warn(`⚠️ Verificação de atualização indisponível: ${error.message}`);
                 });
