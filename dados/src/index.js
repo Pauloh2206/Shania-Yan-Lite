@@ -568,12 +568,37 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   const changelogText = versionStatus.changelog.length
     ? `\n\n📝 *Alterações:*\n${versionStatus.changelog.map((item) => `• ${item}`).join('\n')}`
     : '';
-  await send(sock, from, `🚀 *INICIANDO ATUALIZAÇÃO...*\n\n📦 Versão atual: *${versionStatus.currentVersion}*\n🆕 Nova versão: *${targetVersion}*${changelogText}\n\n⏸️ Pausando o processamento de mensagens...`);
+  let progressMessage;
+  let progressTimer;
+  let progressFrame = 0;
+  let progressEditing = false;
+  const editProgress = async (text) => {
+    if (!progressMessage?.key) return false;
+    try {
+      await sock.sendMessage(from, { text, edit: progressMessage.key });
+      return true;
+    } catch (error) {
+      console.warn(`[UPDATE] Não foi possível atualizar a mensagem de progresso: ${error.message}`);
+      return false;
+    }
+  };
+  const stopProgress = () => {
+    if (progressTimer) clearInterval(progressTimer);
+    progressTimer = null;
+  };
+  progressMessage = await send(sock, from, '🚀 *ATUALIZANDO BOT.*');
+  progressTimer = setInterval(async () => {
+    if (progressEditing) return;
+    progressEditing = true;
+    progressFrame = (progressFrame + 1) % 4;
+    await editProgress(`🚀 *ATUALIZANDO BOT${'.'.repeat(progressFrame + 1)}*`);
+    progressEditing = false;
+  }, 1000);
+  progressTimer.unref?.();
   let messageQueueModule;
   try {
     messageQueueModule = await import('./connect.js');
     messageQueueModule.messageQueue?.stopProcessing?.();
-    await send(sock, from, '✅ Processamento pausado.\n\n🔄 Iniciando o script de atualização...');
   } catch (error) {
     console.warn(`⚠️ Não foi possível pausar a fila de mensagens: ${error.message}`);
   }
@@ -598,44 +623,27 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   });
   updateStarting = false;
 
-  const progressSent = new Set();
   updateProcess.stdout.on('data', (data) => {
     const output = data.toString();
     process.stdout.write(output);
-    const progressMessages = [
-      ['Verificando requisitos', '🔍 Verificando requisitos do sistema...'],
-      ['Criando backup', '📁 Criando backup dos arquivos importantes...'],
-      ['Backup salvo', '✅ Backup criado com sucesso!'],
-      ['Baixando a versão', '📥 Baixando atualização do GitHub...'],
-      ['Download concluído', '✅ Download concluído.\n\n🧹 Limpando arquivos antigos...'],
-      ['Limpeza concluída', '✅ Limpeza concluída.\n\n🚀 Aplicando atualização...'],
-      ['Atualização aplicada', '✅ Atualização aplicada.\n\n📂 Restaurando dados preservados...'],
-      ['Backup restaurado', '✅ Dados restaurados.\n\n📦 Verificando dependências...'],
-      ['Instalando dependências', '📦 Instalando/verificando dependências...'],
-      ['Dependências instaladas', '✅ Dependências instaladas com sucesso!']
-    ];
-    for (const [trigger, text] of progressMessages) {
-      if (output.includes(trigger) && !progressSent.has(trigger)) {
-        progressSent.add(trigger);
-        send(sock, from, text).catch((error) => console.warn(`⚠️ Falha ao enviar progresso da atualização: ${error.message}`));
-      }
-    }
   });
   updateProcess.stderr.on('data', (data) => process.stderr.write(data));
 
   updateProcess.once('error', async (error) => {
+    stopProgress();
     updateStarting = false;
     updateProcess = null;
     try { await fs.rm(restartNoticePath, { force: true }); } catch {}
     messageQueueModule?.messageQueue?.resume?.();
-    await send(sock, from, `❌ Não foi possível iniciar a atualização: ${error.message}`);
+    await editProgress(`❌ *FALHA AO ATUALIZAR*\n\nNão foi possível iniciar a atualização: ${error.message}`);
   });
 
   updateProcess.once('close', async (code) => {
+    stopProgress();
     updateStarting = false;
     updateProcess = null;
     if (code === 0) {
-      await send(sock, from, `✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*${changelogText}\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
+      await editProgress(`✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*${changelogText}\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
       setTimeout(async () => {
         await send(sock, from, '🔄 Reiniciando agora...').catch(() => {});
         setTimeout(() => process.exit(0), 1000);
@@ -644,15 +652,16 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     }
     try { await fs.rm(restartNoticePath, { force: true }); } catch {}
     messageQueueModule?.messageQueue?.resume?.();
-    await send(sock, from, `❌ A atualização não foi concluída. Verifique os detalhes no terminal (código ${code ?? 'desconhecido'}).`);
+    await editProgress(`❌ *ATUALIZAÇÃO NÃO CONCLUÍDA*\n\nVerifique os detalhes no terminal. Código: ${code ?? 'desconhecido'}`);
   });
 
   setTimeout(async () => {
     if (updateProcess && !updateProcess.killed) {
+      stopProgress();
       updateProcess.kill('SIGTERM');
       try { await fs.rm(restartNoticePath, { force: true }); } catch {}
       messageQueueModule?.messageQueue?.resume?.();
-      await send(sock, from, '⏱️ A atualização excedeu o limite de 15 minutos e foi cancelada.');
+      await editProgress('⏱️ *ATUALIZAÇÃO CANCELADA*\n\nO processo excedeu o limite de 15 minutos.');
     }
   }, 15 * 60 * 1000).unref?.();
 }
