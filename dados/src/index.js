@@ -87,6 +87,19 @@ function adminList(metadata) {
   return (metadata?.participants || []).filter((participant) => participant.admin).map((participant) => participant.id);
 }
 
+function isBotAdmin(sock, metadata) {
+  const botJids = [sock.user?.id, sock.user?.lid, sock.user?.jid]
+    .filter(Boolean)
+    .map(canonicalJid);
+  return (metadata?.participants || []).some((participant) => {
+    if (!participant.admin) return false;
+    return [participant.id, participant.jid, participant.lid]
+      .filter(Boolean)
+      .map(canonicalJid)
+      .some((jid) => botJids.includes(jid));
+  });
+}
+
 function targetFromMessage(message, args = []) {
   const content = unwrapMessage(message?.message || {});
   const mentioned = content.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
@@ -707,7 +720,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const admins = adminList(metadata);
   const senderIsAdmin = isOwner(sender) || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
-  const botIsAdmin = admins.some((id) => baseJid(id) === baseJid(botId));
+  const botIsAdmin = isBotAdmin(sock, metadata);
   const adminOnly = new Set([
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
     'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
