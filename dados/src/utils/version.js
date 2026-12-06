@@ -202,13 +202,23 @@ export async function getVersionStatus() {
     ? 0
     : Math.max(1, CHANGE_COUNT_CACHE.get(`${localSha}..${remoteSha}`) || 1);
   const remoteIsNewer = remoteVersion && compareFriendlyVersions(remoteVersion, currentVersion) > 0;
+  // Um SHA diferente pode existir por alguns instantes enquanto o workflow de
+  // versionamento ainda publica o novo version.json. Sem esta trava, o bot
+  // iniciava uma atualização de código exibindo, por exemplo, 1.1.1 → 1.1.1.
+  // A versão pública é o marcador de release; só há atualização disponível
+  // quando ela é maior que a versão instalada.
+  const releaseVersionIsCurrent = remoteVersion
+    && compareFriendlyVersions(remoteVersion, currentVersion) <= 0;
   const nextVersion = remoteIsNewer
     ? remoteVersion
     : (remoteVersion ? currentVersion : (pendingUpdates > 0 ? incrementFriendlyVersion(currentVersion) : currentVersion));
   return {
     localSha: localSha || null,
     remoteSha: remoteSha || null,
-    upToDate: Boolean(localSha && remoteSha && localSha === remoteSha),
+    upToDate: Boolean(
+      (localSha && remoteSha && localSha === remoteSha)
+      || releaseVersionIsCurrent
+    ),
     currentVersion,
     nextVersion,
     remoteVersion,
