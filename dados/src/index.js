@@ -572,6 +572,19 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   let progressTimer;
   let progressFrame = 0;
   let progressEditing = false;
+  const renderUpdateProgress = (dots) => [
+    '╭━━━⊱ 🚀 *ATUALIZAÇÃO DO BOT* ⊰━━━╮',
+    '│',
+    '│ 🤖 *Shania Yan Lite*',
+    `│ ⏳ *Atualizando${'.'.repeat(dots)}*`,
+    '│',
+    `│ 📦 *${versionStatus.currentVersion}*  ➜  *${targetVersion}*`,
+    '│',
+    '│ Aguarde enquanto aplico as',
+    '│ melhorias com segurança.',
+    '│',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n');
   const editProgress = async (text) => {
     if (!progressMessage?.key) return false;
     try {
@@ -586,12 +599,12 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     if (progressTimer) clearInterval(progressTimer);
     progressTimer = null;
   };
-  progressMessage = await send(sock, from, '🚀 *ATUALIZANDO BOT.*');
+  progressMessage = await send(sock, from, renderUpdateProgress(1));
   progressTimer = setInterval(async () => {
     if (progressEditing) return;
     progressEditing = true;
     progressFrame = (progressFrame + 1) % 4;
-    await editProgress(`🚀 *ATUALIZANDO BOT${'.'.repeat(progressFrame + 1)}*`);
+    await editProgress(renderUpdateProgress(progressFrame + 1));
     progressEditing = false;
   }, 1000);
   progressTimer.unref?.();
