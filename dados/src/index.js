@@ -672,6 +672,37 @@ async function runBotRestart(sock, message, from) {
   }
 }
 
+function formatSetting(value) {
+  return value ? '✅ Ativado' : '❌ Desativado';
+}
+
+async function sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin) {
+  const rules = String(group.rules || '').replace(/\s+/g, ' ').trim();
+  const rulesPreview = rules
+    ? (rules.length > 120 ? `${rules.slice(0, 117)}...` : rules)
+    : 'Não configuradas';
+  return send(sock, from, [
+    '╭━━━⊱ ⚙️ *CONFIGURAÇÕES DO GRUPO* ⊰━━━╮',
+    '│',
+    `│ 🏷️ Grupo: *${metadata.subject || 'Sem nome'}*`,
+    `│ 👥 Membros: *${metadata.participants?.length || 0}*`,
+    `│ 🔣 Prefixo: *${group.prefix || prefix}*`,
+    '│',
+    `│ 🌐 Antilink: *${formatSetting(group.antiLink)}*`,
+    `│ 🌊 Antiflood: *${formatSetting(group.antiFlood)}*`,
+    `│ 🔁 Antispam: *${formatSetting(group.antiSpam)}*`,
+    `│ 🔔 Avisos de atualização: *${formatSetting(group.updateNotifications)}*`,
+    `│ 🔇 Usuários silenciados: *${group.muted.length}*`,
+    `│ 🤖 Bot administrador: *${botIsAdmin ? 'Sim' : 'Não'}*`,
+    '│',
+    `│ 📜 Regras: *${rulesPreview}*`,
+    '│',
+    `│ Use *${prefix}configgrupo* para ver os comandos`,
+    '│ de configuração disponíveis.',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n'));
+}
+
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
   const admins = adminList(metadata);
   const senderIsAdmin = isOwner(sender) || admins.some((id) => baseJid(id) === baseJid(sender));
@@ -681,6 +712,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
     'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
     'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo',
+    'config', 'configuracao',
     'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao', 'updateavisos'
   ]);
 
@@ -758,6 +790,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menufig':
     case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
+    case 'config':
+    case 'configuracao': return sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin);
     case 'sticker':
     case 'st':
     case 'stk':
@@ -924,6 +958,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'antispam':
     case 'setregras':
     case 'setprefix':
+    case 'config':
+    case 'configuracao':
     case 'fechar':
     case 'abrir':
     case 'resetgrupo':

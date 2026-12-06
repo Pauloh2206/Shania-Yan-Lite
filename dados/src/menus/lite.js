@@ -73,6 +73,7 @@ export async function stickerMenu(prefix = '/') {
 
 export async function configMenu(prefix = '/') {
   return box('⚙️ CONFIGURAÇÃO DO GRUPO', [
+    `📊 ${prefix}config — ver configurações atuais`,
     `📜 ${prefix}setregras texto`,
     `🔣 ${prefix}setprefix símbolo`,
     `🌐 ${prefix}prefixo símbolo — dono`,
