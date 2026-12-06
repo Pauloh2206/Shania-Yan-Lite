@@ -1,7 +1,7 @@
 const box = (title, lines, footer = '') => [
   `╭━━━⊱ ${title} ⊰━━━╮`,
   '│',
-  ...lines.map((line) => `│ ${line}`),
+  ...lines.map((line) => line === '│' ? '│' : `│ ${line}`),
   '│',
   '╰━━━━━━━━━━━━━━━━━━━━╯',
   footer
@@ -11,83 +11,90 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
   return `${box(`🌸 ${botName.toUpperCase()}`, [
     '✨ *Central de comandos Lite*',
     '│',
-    `👥 ${prefix}menugrupo  • gerenciamento`,
-    `🛡️ ${prefix}moderacao  • moderação`,
-    `🖼️ ${prefix}menufig  • figurinhas`,
-    `🎵 ${prefix}play música  • YouTube`,
-    `⚙️ ${prefix}configgrupo  • configurações`,
+    '*NAVEGAÇÃO*',
+    `👥 *${prefix}menugrupo* — gerenciamento`,
+    `🛡️ *${prefix}moderacao* — moderação`,
+    `🖼️ *${prefix}menufig* — figurinhas`,
+    `⚙️ *${prefix}configgrupo* — configurações`,
     '',
-    `📌 Use ${prefix}menu + categoria para explorar`
-  ])}\n\n_Design e banner inspirados no menu original_`;
+    '*MÍDIA E UTILIDADES*',
+    `🎵 *${prefix}play música* — YouTube`,
+    `🏓 *${prefix}ping* — status do bot`,
+    '',
+    `📌 Use os atalhos acima para explorar`
+  ])}\n\n_Use o prefixo configurado no grupo para executar os comandos._`;
 }
 
 export async function groupMenu(prefix = '/') {
   return box('👥 GERENCIAMENTO DE GRUPOS', [
-    '*Informações*',
-    `⚡ ${prefix}ping`,
-    `🆔 ${prefix}idgrupo`,
-    `ℹ️ ${prefix}infogrupo`,
-    `👑 ${prefix}admins`,
-    `🔗 ${prefix}linkgrupo`,
-    `📜 ${prefix}regras`,
+    '*INFORMAÇÕES DO GRUPO*',
+    `⚡ *${prefix}ping* — status do bot`,
+    `🆔 *${prefix}idgrupo* — ID do grupo`,
+    `ℹ️ *${prefix}infogrupo* — dados do grupo`,
+    `👑 *${prefix}admins* — lista de administradores`,
+    `🔗 *${prefix}linkgrupo* — link de convite`,
+    `📜 *${prefix}regras* — regras configuradas`,
     '',
-    '*Marcações*',
-    `📢 ${prefix}tagall`,
-    `🙈 ${prefix}hidetag`
+    '*MARCAÇÕES*',
+    `📢 *${prefix}tagall* — menciona todos`,
+    `🙈 *${prefix}hidetag* — menciona sem listar`,
+    '',
+    `📊 *${prefix}config* — configurações atuais`
   ], `_${prefix}menu_ para voltar`);
 }
 
 export async function moderationMenu(prefix = '/') {
   return box('🛡️ MODERAÇÃO', [
-    '*Membros*',
-    `🚫 ${prefix}ban @pessoa`,
-    `➕ ${prefix}add número`,
-    `⬆️ ${prefix}promover @pessoa`,
-    `⬇️ ${prefix}demover @pessoa`,
-    `🔇 ${prefix}mute @pessoa`,
-    `🔊 ${prefix}desmute @pessoa`,
+    '*AÇÕES SOBRE MEMBROS*',
+    `🚫 *${prefix}ban @pessoa* — remove`,
+    `➕ *${prefix}add número* — adiciona`,
+    `⬆️ *${prefix}promover @pessoa* — promove`,
+    `⬇️ *${prefix}demover @pessoa* — remove admin`,
+    `🔇 *${prefix}mute @pessoa* — silencia`,
+    `🔊 *${prefix}desmute @pessoa* — libera`,
     '',
-    '*Grupo*',
-    `🔒 ${prefix}fechar`,
-    `🔓 ${prefix}abrir`,
+    '*CONTROLE DO GRUPO*',
+    `🔒 *${prefix}fechar* — somente admins`,
+    `🔓 *${prefix}abrir* — todos podem falar`,
     '',
-    '*Proteções*',
-    `🔗 ${prefix}antilink on/off`,
-    `🌊 ${prefix}antiflood on/off`,
-    `🛑 ${prefix}antispam on/off`
-  ], '_Responda ou mencione a pessoa para selecionar um membro_');
+    '*PROTEÇÕES AUTOMÁTICAS*',
+    `🔗 *${prefix}antilink on/off*`,
+    `🌊 *${prefix}antiflood on/off*`,
+    `🛑 *${prefix}antispam on/off*`
+  ], '_Responda ou mencione a pessoa para selecionar um membro._');
 }
 
 export async function stickerMenu(prefix = '/') {
   return box('🖼️ FIGURINHAS', [
-    '*Conversão*',
-    `🎨 ${prefix}sticker — imagem ou vídeo`,
-    `✨ ${prefix}s / ${prefix}st — atalhos`,
-    `🎵 ${prefix}scs — figurinha com som`,
+    '*CRIAR FIGURINHAS*',
+    `🎨 *${prefix}sticker* — imagem ou vídeo`,
+    `✨ *${prefix}s* ou *${prefix}st* — atalhos`,
+    `🎵 *${prefix}scs* — figurinha com som`,
     '',
-    '*Ferramentas*',
-    `🖼️ ${prefix}toimg — sticker para imagem`,
-    `🏷️ ${prefix}rename Autor/Pacote`
-  ], '_Responda à mídia ou figurinha para usar_');
+    '*FERRAMENTAS*',
+    `🖼️ *${prefix}toimg* — figurinha para imagem`,
+    `🏷️ *${prefix}rename Autor/Pacote* — altera dados`
+  ], '_Responda à mídia ou figurinha para usar._');
 }
 
 export async function configMenu(prefix = '/') {
   return box('⚙️ CONFIGURAÇÃO DO GRUPO', [
-    `📊 ${prefix}config — ver configurações atuais`,
-    `📜 ${prefix}setregras texto`,
-    `🔣 ${prefix}setprefix símbolo`,
-    `🌐 ${prefix}prefixo símbolo — dono`,
-    `♻️ ${prefix}resetgrupo`,
+    '*CONSULTA E REGRAS*',
+    `📊 *${prefix}config* — ver configurações atuais`,
+    `📜 *${prefix}setregras texto*`,
+    `🔣 *${prefix}setprefix símbolo*`,
+    `♻️ *${prefix}resetgrupo*`,
     '',
-    '*Atualização — somente dono*',
-    `🔄 ${prefix}atualizar`,
-    `✅ ${prefix}atualizar sim`,
+    '*ATUALIZAÇÃO — SOMENTE DONO*',
+    `🔄 *${prefix}atualizar* — verificar`,
+    `✅ *${prefix}atualizar sim* — instalar`,
     '',
-    '*Avisos neste grupo — administradores*',
-    `🔔 ${prefix}avisoupdate on/off`,
-    `🌐 ${prefix}avisoupdateglobal on/off — dono`,
+    '*AVISOS DE ATUALIZAÇÃO*',
+    `🔔 *${prefix}avisoupdate on/off* — grupo`,
+    `🌐 *${prefix}avisoupdateglobal on/off* — global`,
     '',
-    '*Banner do menu — somente dono*',
-    `🖼️ ${prefix}fotomenu (respondendo à mídia)`
-  ], '_As configurações de grupo exigem permissão de administrador_');
+    '*APARÊNCIA — SOMENTE DONO*',
+    `🖼️ *${prefix}fotomenu* — respondendo à mídia`,
+    `🌐 *${prefix}prefixo símbolo* — prefixo global`
+  ], '_As configurações de grupo exigem permissão de administrador._');
 }
