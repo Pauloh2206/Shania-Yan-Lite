@@ -7,45 +7,24 @@ const box = (title, lines, footer = '') => [
   footer
 ].filter(Boolean).join('\n');
 
-const panel = (title, lines) => [
-  `┏━━━〔 ${title} 〕`,
-  ...lines.map((line) => `┃ ${line}`),
-  '┗━━━━━━━━━━━━━━━━━━━━'
-].join('\n');
-
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite') {
-  const header = [
-    '╭────────────────────────╮',
-    `│  🌸 *${botName.toUpperCase()}*  │`,
-    '│  ─────────────────────  │',
-    '│  ✨ Central de funções  │',
-    '╰────────────────────────╯'
-  ].join('\n');
   return [
-    header,
+    `🌸 *${botName.toUpperCase()}*`,
+    '_Central de comandos_',
     '',
-    panel('👥 GRUPOS', [
-      `*${prefix}menugrupo*`,
-      '_Informações e ferramentas do grupo_'
-    ]),
+    `👥 *GRUPOS*  ·  *${prefix}menugrupo*`,
+    'Informações e ferramentas',
     '',
-    panel('🛡️ MODERAÇÃO', [
-      `*${prefix}moderacao*`,
-      '_Membros e proteções_'
-    ]),
+    `🛡️ *MODERAÇÃO*  ·  *${prefix}moderacao*`,
+    'Membros e proteções',
     '',
-    panel('🖼️ FIGURINHAS', [
-      `*${prefix}menufig*`,
-      '_Stickers normais e com som_'
-    ]),
+    `🖼️ *FIGURINHAS*  ·  *${prefix}menufig*`,
+    'Stickers normais e com som',
     '',
-    panel('⚙️ SISTEMA', [
-      `*${prefix}configgrupo*`,
-      `*${prefix}ping*`,
-      `*${prefix}play música*`
-    ]),
+    `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
+    `*${prefix}ping*  ·  *${prefix}play*`,
     '',
-    '_Selecione uma categoria para continuar._'
+    '_Use o comando da categoria desejada._'
   ].join('\n');
 }
 
