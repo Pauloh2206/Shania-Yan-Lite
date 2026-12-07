@@ -1062,6 +1062,7 @@ ${prefixo}fotomenu, ${prefixo}bannermenu ou ${prefixo}setbannermenu — altera a
 ${prefixo}reiniciar, ${prefixo}restart ou ${prefixo}reboot — reinicia o bot; dono principal.
 ${prefixo}atualizar ou ${prefixo}update — consulta a versão disponível; dono principal.
 ${prefixo}atualizar sim — confirma e instala a atualização; dono principal.
+${prefixo}resetinstalacao — restaura as configurações com confirmação, preservando QR Code e autenticação; somente no privado do dono.
 ${prefixo}avisoupdate, ${prefixo}atualizacaogrupo, ${prefixo}notificacaoatualizacao ou ${prefixo}updateavisos on/off — ativa ou desativa avisos neste grupo; administrador.
 ${prefixo}avisoupdateglobal, ${prefixo}atualizacaoglobal, ${prefixo}notificacaoatualizacaoglobal ou ${prefixo}updateavisosglobal on/off — ativa ou desativa avisos globalmente; dono principal.
 ${prefixo}prefixo símbolo ou ${prefixo}prefix símbolo — altera o prefixo global; dono principal.
@@ -1100,11 +1101,12 @@ async function createCommandsReport() {
 
 async function notifyOwnerAboutFreshInstallation(NazunaSock) {
     const state = await readUpdateState();
-    if (state.installationNoticeSent === true) return;
+    const forceInitialNotice = state.forceInitialNotice === true;
+    if (state.installationNoticeSent === true && !forceInitialNotice) return;
 
     // Instalações antigas já possuem histórico local. Marcar sem enviar evita
     // que uma atualização do código dispare o aviso como se fosse instalação nova.
-    if (state.currentSha || state.displayVersion || state.repository) {
+    if (!forceInitialNotice && (state.currentSha || state.displayVersion || state.repository)) {
         await writeUpdateState({ installationNoticeSent: true }).catch(() => {});
         return;
     }
@@ -1151,7 +1153,7 @@ async function notifyOwnerAboutFreshInstallation(NazunaSock) {
                 fileName: 'relatorio.txt',
                 caption: '📄 Relatório completo de comandos do Shania Yan Lite.'
             });
-            await writeUpdateState({ installationNoticeSent: true });
+            await writeUpdateState({ installationNoticeSent: true, forceInitialNotice: false });
             return;
         } catch (error) {
             console.warn(`⚠️ Não foi possível enviar o aviso inicial ao dono (${ownerJid}): ${error.message}`);

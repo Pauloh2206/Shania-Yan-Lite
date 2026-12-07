@@ -54,7 +54,8 @@ const KNOWN_COMMANDS = new Set([
   'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
   'infogrupo', 'admins', 'linkgrupo', 'regras', 'tagall', 'hidetag', 'ban', 'kick',
   'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute', 'antilink',
-  'antiflood', 'antispam', 'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo'
+  'antiflood', 'antispam', 'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo',
+  'resetinstalacao'
 ]);
 function isOwner(jid = '') {
   let ownerConfig = config;
@@ -1002,6 +1003,64 @@ async function runBotRestart(sock, message, from) {
   }
 }
 
+async function resetInstallation(sock, message, from, args, prefix) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode resetar a instalação.');
+  }
+  const confirmed = await requireSensitiveConfirmation(
+    sock,
+    message,
+    from,
+    message.key?.participant || from,
+    'resetinstalacao',
+    args,
+    'As configurações privadas, configurações dos grupos, subdonos, código mestre e avisos serão restaurados. O QR Code, a autenticação, a identidade do dono, as mídias e o histórico de versão serão preservados.',
+    prefix
+  );
+  if (!confirmed) return;
+
+  const databaseDir = path.join(process.cwd(), 'dados', 'database');
+  const groupStorePath = path.join(databaseDir, 'lite-groups.json');
+  const backupDir = path.join(process.cwd(), `backup_reset_${new Date().toISOString().replace(/[:.]/g, '_')}`);
+  try {
+    await fs.mkdir(backupDir, { recursive: true });
+    if (fsSync.existsSync(databaseDir)) {
+      await fs.cp(databaseDir, path.join(backupDir, 'database'), { recursive: true });
+    }
+    if (fsSync.existsSync(configPath)) {
+      await fs.mkdir(path.join(backupDir, 'src'), { recursive: true });
+      await fs.copyFile(configPath, path.join(backupDir, 'src', 'config.json'));
+    }
+
+    await fs.mkdir(databaseDir, { recursive: true });
+    await fs.writeFile(groupStorePath, '{}\n', 'utf8');
+    for (const file of ['subowner-config.json', 'subowners.json', 'relatorio.txt']) {
+      await fs.rm(path.join(databaseDir, file), { force: true });
+    }
+
+    let savedConfig = {};
+    try {
+      savedConfig = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    } catch {}
+    savedConfig.prefixo = '/';
+    delete savedConfig.prefixMode;
+    await fs.mkdir(path.dirname(configPath), { recursive: true });
+    await fs.writeFile(configPath, JSON.stringify(savedConfig, null, 2), 'utf8');
+    config = { ...config, ...savedConfig, prefixo: '/' };
+
+    await writeUpdateState({
+      globalUpdateNotifications: true,
+      installationNoticeSent: false,
+      forceInitialNotice: true
+    });
+    await send(sock, from, `✅ Reset controlado concluído.\n\n📁 Backup criado em: *${path.basename(backupDir)}*\n🔐 QR Code e autenticação preservados.\n\n🔄 O bot será reiniciado e enviará novamente a mensagem inicial com o relatório de comandos.`);
+    return runBotRestart(sock, message, from);
+  } catch (error) {
+    console.error('[RESET] Falha ao resetar a instalação:', error);
+    return send(sock, from, `❌ O reset foi cancelado para evitar perda de dados.\n\nMotivo: ${error.message}`);
+  }
+}
+
 function formatSetting(value) {
   return value ? '✅ Ativado' : '❌ Desativado';
 }
@@ -1048,6 +1107,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
   if (['alterarsenha', 'alterarcodigosub'].includes(command)) {
     return send(sock, from, '🔐 A alteração do código mestre deve ser concluída no privado do dono principal.');
+  }
+  if (command === 'resetinstalacao') {
+    return send(sock, from, '⚠️ O reset da instalação só pode ser iniciado no privado do dono principal.');
   }
   const adminOnly = new Set([
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
@@ -1236,6 +1298,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'alterarsenha':
     case 'alterarcodigosub':
       return startMasterCodeChange(sock, message, from);
+    case 'resetinstalacao':
+      return resetInstallation(sock, message, from, args, prefix);
     case 'reiniciar':
     case 'restart':
     case 'reboot':
@@ -1326,6 +1390,7 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'fechar':
     case 'abrir':
     case 'resetgrupo':
+    case 'resetinstalacao':
     case 'avisoupdate':
     case 'atualizacaogrupo':
     case 'notificacaoatualizacao':

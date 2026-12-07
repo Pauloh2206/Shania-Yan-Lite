@@ -111,6 +111,7 @@ export async function configMenu(prefix = '/') {
     '*ATUALIZAÇÃO — SOMENTE DONO*',
     `🔄 *${prefix}atualizar* — verificar`,
     `✅ *${prefix}atualizar sim* — instalar`,
+    `♻️ *${prefix}resetinstalacao* — resetar sem apagar QR Code`,
     '',
     '*AVISOS DE ATUALIZAÇÃO*',
     `🔔 *${prefix}avisoupdate on/off* — grupo`,
