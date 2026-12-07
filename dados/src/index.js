@@ -591,7 +591,17 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     return send(sock, from, '🚫 Apenas o dono principal pode atualizar o bot.');
   }
   if (args[0]?.toLowerCase() !== 'sim') {
-    return send(sock, from, `⚠️ *ATUALIZAÇÃO DO BOT*\n\nA atualização substituirá os arquivos do código e preservará banco de dados, configuração e mídias. Um backup será criado antes.\n\nPara confirmar, envie:\n${prefix}atualizar sim`);
+    let versionStatus;
+    try {
+      versionStatus = await getVersionStatus();
+    } catch (error) {
+      console.error('[UPDATE] Falha ao consultar a versão antes da confirmação:', error);
+      return send(sock, from, '❌ Não foi possível consultar a versão disponível no GitHub.');
+    }
+    if (versionStatus.upToDate) {
+      return send(sock, from, `✅ A versão mais recente já está instalada.\n\n📦 Versão instalada: *${versionStatus.currentVersion}*\n\nNão é necessário executar o comando de atualização.`);
+    }
+    return send(sock, from, `⚠️ *ATUALIZAÇÃO DO BOT*\n\n📦 Versão instalada: *${versionStatus.currentVersion}*\n🆕 Nova versão disponível: *${versionStatus.nextVersion}*\n\nA atualização substituirá os arquivos do código e preservará banco de dados, configuração e mídias. Um backup será criado antes.\n\nPara confirmar, envie:\n${prefix}atualizar sim`);
   }
   updateStarting = true;
   const updateScriptPath = path.join(process.cwd(), 'dados', 'src', '.scripts', 'update.js');
