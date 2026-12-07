@@ -1007,13 +1007,16 @@ async function resetInstallation(sock, message, from, args, prefix) {
   if (!isOwner(message.key?.participant || from)) {
     return send(sock, from, '🚫 Apenas o dono principal pode resetar a instalação.');
   }
+  const confirmationArgs = String(args.at(-1) || '').toLowerCase() === 'confirmar'
+    ? [...args.slice(0, -1), 'sim']
+    : args;
   const confirmed = await requireSensitiveConfirmation(
     sock,
     message,
     from,
     message.key?.participant || from,
     'resetinstalacao',
-    args,
+    confirmationArgs,
     'As configurações privadas, configurações dos grupos, subdonos, código mestre e avisos serão restaurados. O QR Code, a autenticação, a identidade do dono, as mídias e o histórico de versão serão preservados.',
     prefix
   );
