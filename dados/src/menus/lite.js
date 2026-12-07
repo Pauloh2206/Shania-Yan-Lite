@@ -21,6 +21,9 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `🖼️ *FIGURINHAS*  ·  *${prefix}menufig*`,
     'Stickers normais e com som',
     '',
+    `🔐 *SEGURANÇA*  ·  *${prefix}menuseguranca*`,
+    'Autorização e acesso de subdono',
+    '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
     `🏓 *${prefix}ping* — PONG e status do bot`,
     `🎵 *${prefix}play* — música do YouTube`,
@@ -79,6 +82,21 @@ export async function stickerMenu(prefix = '/') {
     `🖼️ *${prefix}toimg* — figurinha para imagem`,
     `🏷️ *${prefix}rename Autor/Pacote* — altera dados`
   ], '_Responda à mídia ou figurinha para usar._');
+}
+
+export async function securityMenu(prefix = '/') {
+  return box('🔐 AUTORIZAÇÃO E SEGURANÇA', [
+    '*ACESSO DE SUBDONO*',
+    `🔑 *${prefix}autorizarsub* — iniciar autorização`,
+    `🚪 *${prefix}removersub* — remover seu próprio acesso`,
+    '',
+    '*CÓDIGO MESTRE — SOMENTE DONO*',
+    `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,
+    '',
+    'A autorização é concluída no privado.',
+    'O código nunca deve ser enviado em grupos.',
+    'Cada solicitação expira em 2 minutos.'
+  ], '_O código mestre é configurado pelo dono principal._');
 }
 
 export async function configMenu(prefix = '/') {

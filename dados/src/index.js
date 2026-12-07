@@ -9,7 +9,7 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, configMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
@@ -46,6 +46,7 @@ const canonicalJid = (jid = '') => String(jid || '').trim().toLowerCase().replac
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'alterarsenha', 'alterarcodigosub',
+  'menuseguranca', 'menuautorizacao', 'menusubowner',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -1132,6 +1133,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menumod': return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix));
     case 'menufig':
     case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
+    case 'menuseguranca':
+    case 'menuautorizacao':
+    case 'menusubowner': return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
     case 'configuracao': return sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin);
@@ -1265,6 +1269,10 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menufig':
     case 'menusticker':
       return send(sock, from, await stickerMenu(prefix));
+    case 'menuseguranca':
+    case 'menuautorizacao':
+    case 'menusubowner':
+      return send(sock, from, await securityMenu(prefix));
     case 'configgrupo':
       return send(sock, from, await configMenu(prefix));
     case 'sticker':
