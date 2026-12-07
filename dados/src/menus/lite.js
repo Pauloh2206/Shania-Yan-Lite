@@ -22,7 +22,8 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     'Stickers normais e com som',
     '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
-    `*${prefix}ping*  ·  *${prefix}play*`,
+    `🏓 *${prefix}ping* — PONG e status do bot`,
+    `🎵 *${prefix}play* — música do YouTube`,
     '',
     '_Use o comando da categoria desejada._'
   ].join('\n');
