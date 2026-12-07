@@ -27,9 +27,8 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
     'Configurações, atualização e manutenção',
     '',
-    '🧰 *UTILIDADES*',
-    `🏓 *${prefix}ping* — status do bot`,
-    `🎵 *${prefix}play música* — áudio do YouTube`,
+    `🧰 *UTILIDADES*  ·  *${prefix}menuutilidade*`,
+    'Ferramentas rápidas e futuras utilidades',
     '',
     '_Use o comando da categoria desejada._'
   ].join('\n');
@@ -124,4 +123,14 @@ export async function configMenu(prefix = '/') {
     `🖼️ *${prefix}fotomenu* — respondendo à mídia`,
     `🌐 *${prefix}prefixo símbolo* — prefixo global`
   ], '_As configurações de grupo exigem permissão de administrador._');
+}
+
+export async function utilityMenu(prefix = '/') {
+  return box('🧰 UTILIDADES', [
+    '*FERRAMENTAS RÁPIDAS*',
+    `🏓 *${prefix}ping* — status do bot`,
+    `🎵 *${prefix}play música* — áudio do YouTube`,
+    '',
+    '*Mais utilidades serão adicionadas aqui.*'
+  ], `_${prefix}menu para voltar_`);
 }

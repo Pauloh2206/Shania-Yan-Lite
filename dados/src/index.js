@@ -9,7 +9,7 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configMenu, utilityMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
@@ -50,7 +50,7 @@ const KNOWN_COMMANDS = new Set([
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
-  'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'configgrupo', 'config',
+  'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'menuutilidade', 'configgrupo', 'config',
   'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
   'infogrupo', 'admins', 'linkgrupo', 'regras', 'tagall', 'hidetag', 'ban', 'kick',
   'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute', 'antilink',
@@ -1201,6 +1201,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menuseguranca':
     case 'menuautorizacao':
     case 'menusubowner': return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
+    case 'menuutilidade': return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
     case 'configuracao': return sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin);
@@ -1340,6 +1341,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menuautorizacao':
     case 'menusubowner':
       return send(sock, from, await securityMenu(prefix));
+    case 'menuutilidade':
+      return send(sock, from, await utilityMenu(prefix));
     case 'configgrupo':
       return send(sock, from, await configMenu(prefix));
     case 'sticker':
