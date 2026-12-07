@@ -87,6 +87,7 @@ export async function configMenu(prefix = '/') {
     `📊 *${prefix}config* — ver configurações atuais`,
     `📜 *${prefix}setregras texto*`,
     `🔣 *${prefix}setprefix símbolo*`,
+    `🗣️ *${prefix}prefixo com/sem* — modo de comando`,
     `♻️ *${prefix}resetgrupo*`,
     '',
     '*ATUALIZAÇÃO — SOMENTE DONO*',

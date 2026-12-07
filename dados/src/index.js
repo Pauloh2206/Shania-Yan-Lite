@@ -30,6 +30,17 @@ const normalizeCommand = (command = '') => String(command)
   .toLowerCase();
 const baseJid = (jid = '') => jid.split(':')[0];
 const canonicalJid = (jid = '') => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
+const KNOWN_COMMANDS = new Set([
+  'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
+  'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
+  'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
+  'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
+  'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'configgrupo', 'config',
+  'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
+  'infogrupo', 'admins', 'linkgrupo', 'regras', 'tagall', 'hidetag', 'ban', 'kick',
+  'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute', 'antilink',
+  'antiflood', 'antispam', 'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo'
+]);
 function isOwner(jid = '') {
   let ownerConfig = config;
   try {
@@ -327,6 +338,46 @@ async function setGlobalPrefix(sock, message, from, args, currentPrefix) {
   } catch (error) {
     console.error('[PREFIX] Erro ao salvar prefixo global:', error);
     return send(sock, from, '❌ Não foi possível salvar o novo prefixo.');
+  }
+}
+
+async function setGroupPrefixMode(sock, from, args, group) {
+  const mode = String(args[0] || '').toLowerCase();
+  if (!['com', 'sem'].includes(mode)) {
+    return send(sock, from, 'Use /prefixo com para exigir prefixo ou /prefixo sem para aceitar comandos sem prefixo.');
+  }
+  if (group.prefixMode === mode) {
+    return send(sock, from, mode === 'sem'
+      ? '✅ Este grupo já aceita comandos com ou sem prefixo.'
+      : '✅ Este grupo já está configurado para exigir prefixo.');
+  }
+  await updateGroup(from, { prefixMode: mode });
+  return send(sock, from, mode === 'sem'
+    ? '✅ Modo sem prefixo ativado neste grupo. Os comandos precisam começar exatamente pela primeira palavra da mensagem.'
+    : '✅ Modo com prefixo ativado neste grupo. Use o prefixo configurado antes dos comandos.');
+}
+
+async function setPrivatePrefixMode(sock, message, from, args) {
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode alterar o modo de comandos no privado.');
+  }
+  const mode = String(args[0] || '').toLowerCase();
+  if (!['com', 'sem'].includes(mode)) {
+    return send(sock, from, 'Use /prefixo com para exigir prefixo ou /prefixo sem para aceitar comandos sem prefixo no privado.');
+  }
+  try {
+    let savedConfig = {};
+    try { savedConfig = JSON.parse(await fs.readFile(configPath, 'utf8')); } catch {}
+    savedConfig.prefixMode = mode;
+    await fs.mkdir(path.dirname(configPath), { recursive: true });
+    await fs.writeFile(configPath, JSON.stringify(savedConfig, null, 2));
+    config.prefixMode = mode;
+    return send(sock, from, mode === 'sem'
+      ? '✅ Modo sem prefixo ativado no privado do dono.'
+      : '✅ Modo com prefixo ativado no privado do dono.');
+  } catch (error) {
+    console.error('[PREFIX] Erro ao salvar modo privado:', error);
+    return send(sock, from, '❌ Não foi possível salvar o modo de comandos do privado.');
   }
 }
 
@@ -722,6 +773,7 @@ async function sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin) 
     `│ 🏷️ Grupo: *${metadata.subject || 'Sem nome'}*`,
     `│ 👥 Membros: *${metadata.participants?.length || 0}*`,
     `│ 🔣 Prefixo: *${group.prefix || prefix}*`,
+    `│ 🗣️ Modo de comandos: *${group.prefixMode === 'sem' ? 'Com ou sem prefixo' : 'Com prefixo'}*`,
     '│',
     `│ 🌐 Antilink: *${formatSetting(group.antiLink)}*`,
     `│ 🌊 Antiflood: *${formatSetting(group.antiFlood)}*`,
@@ -746,7 +798,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const adminOnly = new Set([
     'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
     'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
-    'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo',
+    'setregras', 'setprefix', 'prefixo', 'fechar', 'abrir', 'resetgrupo',
     'config', 'configuracao',
     'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao', 'updateavisos'
   ]);
@@ -793,6 +845,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return setMenuMedia(sock, message, from, prefix);
     case 'prefixo':
     case 'prefix':
+      if (['com', 'sem'].includes(String(args[0] || '').toLowerCase())) {
+        return setGroupPrefixMode(sock, from, args, group);
+      }
       return setGlobalPrefix(sock, message, from, args, prefix);
     case 'avisoupdate':
     case 'atualizacaogrupo':
@@ -927,6 +982,9 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return setMenuMedia(sock, message, from, prefix);
     case 'prefixo':
     case 'prefix':
+      if (['com', 'sem'].includes(String(args[0] || '').toLowerCase())) {
+        return setPrivatePrefixMode(sock, message, from, args);
+      }
       return setGlobalPrefix(sock, message, from, args, prefix);
     case 'atualizar':
     case 'update':
@@ -1017,9 +1075,11 @@ export default async function ShaniaYanLite(sock, message) {
   }
   const defaultPrefix = config.prefixo || '/';
   if (!from?.endsWith('@g.us')) {
-    if (!body.startsWith(defaultPrefix)) return;
-    const privateParts = body.slice(defaultPrefix.length).trim().split(/\s+/);
+    const privateWithoutPrefix = config.prefixMode === 'sem' && !body.startsWith(defaultPrefix);
+    if (!body.startsWith(defaultPrefix) && !privateWithoutPrefix) return;
+    const privateParts = (privateWithoutPrefix ? body : body.slice(defaultPrefix.length)).trim().split(/\s+/);
     const privateCommand = normalizeCommand(privateParts.shift() || '');
+    if (privateWithoutPrefix && !KNOWN_COMMANDS.has(privateCommand)) return;
     const privateSender = message.key?.participant || from;
     if (isForwardedMessage(message) && isOwner(privateSender)) {
       return send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
@@ -1076,12 +1136,12 @@ export default async function ShaniaYanLite(sock, message) {
   }
 
   const prefix = group.prefix || config.prefixo || '/';
-  if (!body.startsWith(prefix)) {
-    return;
-  }
-  const parts = body.slice(prefix.length).trim().split(/\s+/);
+  const groupWithoutPrefix = group.prefixMode === 'sem' && !body.startsWith(prefix);
+  if (!body.startsWith(prefix) && !groupWithoutPrefix) return;
+  const parts = (groupWithoutPrefix ? body : body.slice(prefix.length)).trim().split(/\s+/);
   const command = normalizeCommand(parts.shift() || '');
   if (!command) return;
+  if (groupWithoutPrefix && !KNOWN_COMMANDS.has(command)) return;
   if (isForwardedMessage(message) && isOwner(sender)) {
     await send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
     return;

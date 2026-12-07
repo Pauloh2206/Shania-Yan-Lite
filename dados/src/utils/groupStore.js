@@ -7,6 +7,7 @@ let writeQueue = Promise.resolve();
 
 const defaults = () => ({
   prefix: '/',
+  prefixMode: 'com',
   rules: '',
   antiLink: false,
   antiFlood: false,
@@ -40,6 +41,7 @@ function merge(value = {}) {
   return {
     ...base,
     ...value,
+    prefixMode: value.prefixMode === 'sem' ? 'sem' : 'com',
     updateNotifications: value.updateNotifications !== false,
     muted: Array.isArray(value.muted) ? value.muted : [],
     flood: value.flood && typeof value.flood === 'object' ? value.flood : {}
