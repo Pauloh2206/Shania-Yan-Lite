@@ -25,8 +25,11 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     'Autorização e acesso de subdono',
     '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
-    `🏓 *${prefix}ping* — PONG e status do bot`,
-    `🎵 *${prefix}play* — música do YouTube`,
+    'Configurações, atualização e manutenção',
+    '',
+    '🧰 *UTILIDADES*',
+    `🏓 *${prefix}ping* — status do bot`,
+    `🎵 *${prefix}play música* — áudio do YouTube`,
     '',
     '_Use o comando da categoria desejada._'
   ].join('\n');
