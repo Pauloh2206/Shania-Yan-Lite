@@ -186,7 +186,7 @@ async function runPing(sock, message, from, metadata = null) {
     ? [`│ 👥 Grupo: *${metadata.subject}*`, `│ 👤 Membros: *${metadata.participants?.length || 0}*`]
     : ['│ 💬 Conversa privada'];
   return send(sock, from, [
-    '╭━━━⊱ 🏓 *PONG* ⊰━━━╮',
+    '╭━━━⊱ 📊 *STATUS DO BOT* ⊰━━━╮',
     '│',
     '│ 🤖 *Shania Yan Lite*',
     `│ 📦 Versão: *${version}*`,
