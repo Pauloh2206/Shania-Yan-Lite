@@ -7,22 +7,46 @@ const box = (title, lines, footer = '') => [
   footer
 ].filter(Boolean).join('\n');
 
+const panel = (title, lines) => [
+  `┏━━━〔 ${title} 〕`,
+  ...lines.map((line) => `┃ ${line}`),
+  '┗━━━━━━━━━━━━━━━━━━━━'
+].join('\n');
+
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite') {
-  return `${box(`🌸 ${botName.toUpperCase()}`, [
-    '✨ *Central de comandos Lite*',
-    '│',
-    '*NAVEGAÇÃO*',
-    `👥 *${prefix}menugrupo* — gerenciamento`,
-    `🛡️ *${prefix}moderacao* — moderação`,
-    `🖼️ *${prefix}menufig* — figurinhas`,
-    `⚙️ *${prefix}configgrupo* — configurações`,
+  const header = [
+    '╭────────────────────────╮',
+    `│  🌸 *${botName.toUpperCase()}*  │`,
+    '│  ─────────────────────  │',
+    '│  ✨ Central de funções  │',
+    '╰────────────────────────╯'
+  ].join('\n');
+  return [
+    header,
     '',
-    '*MÍDIA E UTILIDADES*',
-    `🎵 *${prefix}play música* — YouTube`,
-    `🏓 *${prefix}ping* — status do bot`,
+    panel('👥 GRUPOS', [
+      `*${prefix}menugrupo*`,
+      '_Informações e ferramentas do grupo_'
+    ]),
     '',
-    `📌 Use os atalhos acima para explorar`
-  ])}\n\n_Use o prefixo configurado no grupo para executar os comandos._`;
+    panel('🛡️ MODERAÇÃO', [
+      `*${prefix}moderacao*`,
+      '_Membros e proteções_'
+    ]),
+    '',
+    panel('🖼️ FIGURINHAS', [
+      `*${prefix}menufig*`,
+      '_Stickers normais e com som_'
+    ]),
+    '',
+    panel('⚙️ SISTEMA', [
+      `*${prefix}configgrupo*`,
+      `*${prefix}ping*`,
+      `*${prefix}play música*`
+    ]),
+    '',
+    '_Selecione uma categoria para continuar._'
+  ].join('\n');
 }
 
 export async function groupMenu(prefix = '/') {
