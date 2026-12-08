@@ -13,7 +13,11 @@ const CHANGELOG_CACHE = new Map();
 const CHANGE_COUNT_CACHE = new Map();
 
 function formatCommitLine(line) {
-  const normalized = line.trim().replace(/^[-*•]\s*/, '');
+  const normalized = line.trim()
+    .replace(/^[-*•]\s*/, '')
+    .replace(/\s*\[skip version\]\s*/gi, ' ')
+    .trim();
+  if (!normalized) return [];
   const knownTranslations = {
     'handle pending updates and improve ping': [
       'Corrigido o cálculo de atualizações pendentes',
