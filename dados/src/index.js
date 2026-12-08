@@ -1064,7 +1064,7 @@ async function resetInstallation(sock, message, from, args, prefix) {
 
     await fs.mkdir(databaseDir, { recursive: true });
     await fs.writeFile(groupStorePath, '{}\n', 'utf8');
-    for (const file of ['subowner-config.json', 'subowners.json', 'relatorio.txt']) {
+    for (const file of ['subowner-config.json', 'subowners.json', 'relatorio.txt', 'relatorio.md']) {
       await fs.rm(path.join(databaseDir, file), { force: true });
     }
 

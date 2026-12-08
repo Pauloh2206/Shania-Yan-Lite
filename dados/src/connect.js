@@ -1004,98 +1004,67 @@ async function updateOwnerLid(NazunaSock) {
 }
 
 function buildCommandsReport() {
-    return `RELATÓRIO DE COMANDOS — SHANIA YAN LITE
-============================================
+    return `# Shania Yan Lite — comandos
 
-Prefixo atual: ${prefixo || '/'}
-Modo sem prefixo: quando configurado, o comando deve começar diretamente na primeira palavra.
-Os comandos abaixo podem ser usados com o prefixo atual. Comandos de grupo precisam ser enviados dentro de grupos.
+Prefixo atual: \`${prefixo || '/'}\`
 
-1. MENUS E STATUS
------------------
-${prefixo}menu — menu principal.
-${prefixo}menugrupo ou ${prefixo}grupomenu — menu de gerenciamento de grupos.
-${prefixo}moderacao ou ${prefixo}menumod — menu de moderação.
-${prefixo}menufig ou ${prefixo}menusticker — menu de figurinhas.
-${prefixo}menuseguranca, ${prefixo}menuautorizacao ou ${prefixo}menusubowner — menu de autorização e segurança.
-${prefixo}configgrupo — menu de configurações do grupo.
-${prefixo}ping — status, versão, tempo ligado, latência e memória.
+Use o prefixo antes do comando. No modo sem prefixo, escreva o comando como a primeira palavra da mensagem. Comandos de grupo devem ser usados em grupos.
 
-2. INFORMAÇÕES DO GRUPO — GRUPO
---------------------------------
-${prefixo}idgrupo — mostra o ID do grupo.
-${prefixo}infogrupo — mostra informações do grupo.
-${prefixo}admins — lista os administradores.
-${prefixo}linkgrupo — mostra o link de convite; exige que o bot seja administrador.
-${prefixo}regras — mostra as regras configuradas.
-${prefixo}config ou ${prefixo}configuracao — mostra as configurações atuais do grupo.
-${prefixo}tagall — menciona todos os membros; administrador.
-${prefixo}hidetag [texto] — menciona todos sem listar; administrador.
+## Menus
 
-3. MODERAÇÃO — ADMINISTRADORES
-------------------------------
-${prefixo}ban ou ${prefixo}kick @pessoa — remove uma pessoa.
-${prefixo}add número — adiciona uma pessoa.
-${prefixo}promover ou ${prefixo}promote @pessoa — promove a administrador.
-${prefixo}demover ou ${prefixo}demote @pessoa — remove o cargo de administrador.
-${prefixo}mute @pessoa — silencia uma pessoa.
-${prefixo}desmute @pessoa — remove o silenciamento.
-${prefixo}fechar — permite mensagens somente de administradores; o bot precisa ser administrador.
-${prefixo}abrir — reabre o grupo; o bot precisa ser administrador.
-${prefixo}antilink on/off — ativa ou desativa o bloqueio de links.
-${prefixo}antiflood on/off — ativa ou desativa a proteção contra excesso de mensagens.
-${prefixo}antispam on/off — ativa ou desativa a proteção contra mensagens repetidas.
-${prefixo}setregras texto — salva as regras do grupo.
-${prefixo}setprefix símbolo — define um prefixo exclusivo para o grupo.
-${prefixo}prefixo com/sem — exige ou dispensa o prefixo neste grupo.
-${prefixo}resetgrupo — restaura as configurações do grupo; exige confirmação com “sim”.
+- \`${prefixo}menu\` — menu principal.
+- \`${prefixo}menugrupo\` — gerenciamento de grupos.
+- \`${prefixo}moderacao\` — moderação.
+- \`${prefixo}menufig\` — figurinhas.
+- \`${prefixo}menuutilidade\` — ping e play.
+- \`${prefixo}menuseguranca\` — autorização de subdono.
+- \`${prefixo}configgrupo\` — configurações do grupo.
 
-4. FIGURINHAS E MÍDIA
----------------------
-${prefixo}sticker, ${prefixo}s, ${prefixo}st ou ${prefixo}stk — cria figurinha a partir de imagem ou vídeo.
-${prefixo}scs — cria figurinha com som a partir de mídia compatível.
-${prefixo}toimg — converte uma figurinha em imagem; responda à figurinha.
-${prefixo}rename Autor/Pacote — altera os dados de uma figurinha; responda à figurinha.
-${prefixo}play música — busca e envia áudio do YouTube.
-${prefixo}fotomenu, ${prefixo}bannermenu ou ${prefixo}setbannermenu — altera a mídia do menu, respondendo à mídia; dono principal.
+## Grupo
 
-5. SISTEMA E ATUALIZAÇÕES
--------------------------
-${prefixo}reiniciar, ${prefixo}restart ou ${prefixo}reboot — reinicia o bot; dono principal.
-${prefixo}atualizar ou ${prefixo}update — consulta a versão disponível; dono principal.
-${prefixo}atualizar sim — confirma e instala a atualização; dono principal.
-${prefixo}resetinstalacao — restaura as configurações com confirmação, preservando QR Code e autenticação; somente no privado do dono.
-${prefixo}avisoupdate, ${prefixo}atualizacaogrupo, ${prefixo}notificacaoatualizacao ou ${prefixo}updateavisos on/off — ativa ou desativa avisos neste grupo; administrador.
-${prefixo}avisoupdateglobal, ${prefixo}atualizacaoglobal, ${prefixo}notificacaoatualizacaoglobal ou ${prefixo}updateavisosglobal on/off — ativa ou desativa avisos globalmente; dono principal.
-${prefixo}prefixo símbolo ou ${prefixo}prefix símbolo — altera o prefixo global; dono principal.
-${prefixo}prefixo com/sem no privado — configura o modo de prefixo no privado; dono principal.
+- \`${prefixo}ping\`, \`${prefixo}idgrupo\`, \`${prefixo}infogrupo\`, \`${prefixo}admins\`, \`${prefixo}linkgrupo\`, \`${prefixo}regras\` e \`${prefixo}config\`.
+- \`${prefixo}tagall [texto]\` e \`${prefixo}hidetag [texto]\`.
 
-6. AUTORIZAÇÃO E SEGURANÇA
---------------------------
-${prefixo}autorizarsub ou ${prefixo}autorizar-sub — inicia autorização de subdono no grupo ou no privado.
-Depois, o código mestre deve ser enviado somente no privado do bot.
-${prefixo}removersub ou ${prefixo}remover-sub — inicia a remoção do próprio acesso de subdono.
-${prefixo}alterarsenha ou ${prefixo}alterarcodigosub — altera o código mestre; somente o dono principal, no privado.
+## Moderação
 
-A primeira configuração do código mestre só pode ser feita pelo dono principal.
-Cada solicitação de autorização, revogação ou alteração expira em 2 minutos.
-O código é aceito somente no privado, não deve ser encaminhado e tem limite de tentativas.
-O acesso de subdono permanece até ser removido pelo próprio usuário ou pelo sistema de manutenção.
+- \`${prefixo}ban\`, \`${prefixo}kick\`, \`${prefixo}add\`, \`${prefixo}promover\`, \`${prefixo}demover\`, \`${prefixo}mute\` e \`${prefixo}desmute\`.
+- \`${prefixo}fechar\` e \`${prefixo}abrir\`.
+- \`${prefixo}antilink on/off\`, \`${prefixo}antiflood on/off\` e \`${prefixo}antispam on/off\`.
+- \`${prefixo}setregras texto\`, \`${prefixo}setprefix símbolo\`, \`${prefixo}prefixo com/sem\` e \`${prefixo}resetgrupo sim\`.
 
-7. PERMISSÕES E PROTEÇÕES
--------------------------
-• Dono principal: controle total, incluindo atualização, reinício, prefixo global e código mestre.
-• Subdono: permissões administrativas de grupo conforme as proteções do bot, sem assumir a propriedade principal.
-• Administrador: comandos de gerenciamento e moderação do grupo.
-• Usuário comum: comandos públicos, menus, ping, mídia e solicitação de autorização.
-• Confirmações, limite contra spam, bloqueio de mensagens encaminhadas e verificações de permissão continuam ativos.
+Esses comandos exigem permissão de administrador. Algumas ações também exigem que o bot seja administrador.
 
-Gerado automaticamente na primeira configuração do Shania Yan Lite.
+## Figurinhas e mídia
+
+- \`${prefixo}sticker\`, \`${prefixo}s\`, \`${prefixo}st\` ou \`${prefixo}stk\` — figurinha comum.
+- \`${prefixo}scs\` — figurinha com som.
+- \`${prefixo}toimg\` — figurinha para imagem.
+- \`${prefixo}rename Autor/Pacote\` — altera os dados da figurinha respondida.
+- \`${prefixo}play música\` — áudio do YouTube.
+- \`${prefixo}fotomenu\` — altera a mídia do menu; somente o dono.
+
+## Sistema
+
+- \`${prefixo}reiniciar\` — reinicia o bot; somente o dono.
+- \`${prefixo}atualizar\` — verifica atualizações.
+- \`${prefixo}atualizar sim\` — instala a atualização; somente o dono.
+- \`${prefixo}resetinstalacao confirmar\` — restaura configurações e preserva QR Code e autenticação.
+- \`${prefixo}avisoupdate on/off\` — aviso de atualização neste grupo.
+- \`${prefixo}avisoupdateglobal on/off\` — aviso global; somente o dono.
+- \`${prefixo}prefixo símbolo\` — altera o prefixo global; somente o dono.
+
+## Segurança
+
+- \`${prefixo}autorizarsub\` — inicia autorização de subdono.
+- \`${prefixo}removersub\` — remove o próprio acesso de subdono.
+- \`${prefixo}alterarsenha\` — altera o código mestre; somente o dono, no privado.
+
+O código mestre é enviado somente no privado. Solicitações expiram em 2 minutos. O bot mantém as confirmações e proteções de segurança configuradas.
 `;
 }
 
 async function createCommandsReport() {
-    const reportPath = path.join(DATABASE_DIR, 'relatorio.txt');
+    const reportPath = path.join(DATABASE_DIR, 'relatorio.md');
     await fsPromises.mkdir(DATABASE_DIR, { recursive: true });
     await fsPromises.writeFile(reportPath, buildCommandsReport(), 'utf8');
     return reportPath;
@@ -1151,9 +1120,9 @@ async function notifyOwnerAboutFreshInstallation(NazunaSock) {
             await NazunaSock.sendMessage(ownerJid, { text });
             await NazunaSock.sendMessage(ownerJid, {
                 document: report,
-                mimetype: 'text/plain',
-                fileName: 'relatorio.txt',
-                caption: '📄 Relatório completo de comandos do Shania Yan Lite.'
+                mimetype: 'text/markdown',
+                fileName: 'relatorio.md',
+                caption: '📄 Relatório de comandos do Shania Yan Lite.'
             });
             await writeUpdateState({ installationNoticeSent: true, forceInitialNotice: false });
             return;
