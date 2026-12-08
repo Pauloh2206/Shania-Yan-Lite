@@ -37,12 +37,27 @@ const SUBOWNER_REQUEST_TTL = 2 * 60 * 1000;
 const OWNER_NOTICE_COOLDOWN = 10 * 60 * 1000;
 let updateProcess = null;
 let updateStarting = false;
+let ownerConfigCache = null;
+let ownerConfigMtimeMs = -1;
+const groupMetadataCache = new Map();
+const groupFloodState = new Map();
+const GROUP_METADATA_TTL = 15_000;
 const normalizeCommand = (command = '') => String(command)
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase();
 const baseJid = (jid = '') => jid.split(':')[0];
 const canonicalJid = (jid = '') => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
+function getOwnerConfig() {
+  try {
+    const mtimeMs = fsSync.statSync(configPath).mtimeMs;
+    if (!ownerConfigCache || ownerConfigMtimeMs !== mtimeMs) {
+      ownerConfigCache = { ...config, ...JSON.parse(fsSync.readFileSync(configPath, 'utf8')) };
+      ownerConfigMtimeMs = mtimeMs;
+    }
+  } catch {}
+  return ownerConfigCache || config;
+}
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'alterarsenha', 'alterarcodigosub',
@@ -58,12 +73,7 @@ const KNOWN_COMMANDS = new Set([
   'resetinstalacao'
 ]);
 function isOwner(jid = '') {
-  let ownerConfig = config;
-  try {
-    // O connect.js grava lidowner depois que o módulo Lite é carregado.
-    // Ler o arquivo aqui mantém a permissão sincronizada sem alterar a conexão.
-    ownerConfig = { ...config, ...JSON.parse(fsSync.readFileSync(configPath, 'utf8')) };
-  } catch {}
+  const ownerConfig = getOwnerConfig();
   const candidate = canonicalJid(jid);
   const configuredNumber = String(ownerConfig.numerodono || '').replace(/\D/g, '');
   const [candidateId = '', candidateDomain = ''] = candidate.split('@');
@@ -87,10 +97,7 @@ function messageJids(message, fallback = '') {
 }
 
 function ownerPrivateJid() {
-  let ownerConfig = config;
-  try {
-    ownerConfig = { ...config, ...JSON.parse(fsSync.readFileSync(configPath, 'utf8')) };
-  } catch {}
+  const ownerConfig = getOwnerConfig();
   const number = String(ownerConfig.numerodono || '').replace(/\D/g, '');
   return /^\d{10,15}$/.test(number) ? `${number}@s.whatsapp.net` : '';
 }
@@ -356,6 +363,26 @@ function targetFromMessage(message, args = []) {
 
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
+}
+
+async function getCachedGroupMetadata(sock, jid) {
+  const now = Date.now();
+  const cached = groupMetadataCache.get(jid);
+  if (cached && cached.expiresAt > now) return cached.value;
+  if (cached?.promise) return cached.promise;
+
+  const promise = sock.groupMetadata(jid)
+    .then((value) => {
+      if (value) groupMetadataCache.set(jid, { value, expiresAt: Date.now() + GROUP_METADATA_TTL });
+      else groupMetadataCache.delete(jid);
+      return value;
+    })
+    .catch((error) => {
+      groupMetadataCache.delete(jid);
+      throw error;
+    });
+  groupMetadataCache.set(jid, { promise, expiresAt: now + GROUP_METADATA_TTL });
+  return promise;
 }
 
 async function allowCommand(sock, from, sender) {
@@ -1436,7 +1463,7 @@ export default async function ShaniaYanLite(sock, message) {
     return;
   }
   const group = await getGroup(from);
-  const metadata = await sock.groupMetadata(from).catch((error) => {
+  const metadata = await getCachedGroupMetadata(sock, from).catch((error) => {
     console.error(`Erro ao obter metadados de ${from}:`, error.message);
     return null;
   });
@@ -1453,10 +1480,11 @@ export default async function ShaniaYanLite(sock, message) {
     return;
   }
   if (!senderIsAdmin && group.antiFlood) {
-    const timestamps = (group.flood[senderKey] || []).filter((time) => now - time < 10000);
+    const floodKey = `${from}|${senderKey}`;
+    const timestamps = (groupFloodState.get(floodKey) || group.flood[senderKey] || [])
+      .filter((time) => now - time < 10000);
     timestamps.push(now);
-    const flood = { ...group.flood, [senderKey]: timestamps };
-    await updateGroup(from, { flood });
+    groupFloodState.set(floodKey, timestamps);
     if (timestamps.length >= 6) {
       if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });
       return;

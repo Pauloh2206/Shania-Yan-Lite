@@ -172,7 +172,7 @@ class MessageQueue {
             // Calcula quantos lotes podemos processar
             const availableBatches = Math.min(
                 this.batchSize,
-                Math.ceil(this.queue.length / this.messagesPerBatch)
+                Math.ceil(Math.min(this.queue.length, this.maxWorkers) / this.messagesPerBatch)
             );
 
             if (availableBatches === 0) break;
@@ -228,7 +228,7 @@ class MessageQueue {
 
     async processItem(item) {
         const { message, processor, resolve, reject } = item;
-        
+        this.activeWorkers++;
         try {
             const result = await processor(message);
             resolve(result);
@@ -237,6 +237,8 @@ class MessageQueue {
             await this.handleProcessingError(item, error);
             reject(error);
             throw error;
+        } finally {
+            this.activeWorkers--;
         }
     }
 
