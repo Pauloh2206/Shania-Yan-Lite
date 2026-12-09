@@ -17,7 +17,7 @@ function formatCommitLine(line) {
     .replace(/^[-*•]\s*/, '')
     .replace(/\s*\[skip version\]\s*/gi, ' ')
     .trim();
-  if (!normalized) return [];
+  if (!normalized || /^atualizad[oa]\s+vers[aã]o\s+p[uú]blica\s+para\s+\d+\.\d+\.\d+$/i.test(normalized)) return [];
   const knownTranslations = {
     'handle pending updates and improve ping': [
       'Corrigido o cálculo de atualizações pendentes',
