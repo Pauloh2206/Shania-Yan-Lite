@@ -1381,6 +1381,7 @@ async function createBotSocket(authDir) {
             cachedGroupMetadata,
             logger
         });
+        currentSocket = NazunaSock;
 
         NazunaSock.ev.on('creds.update', saveCreds);
 
@@ -1542,6 +1543,7 @@ async function createBotSocket(authDir) {
                 }
             }
             if (connection === 'open') {
+                reconnectAttempts = 0;
                 console.log(`🔄 Conexão aberta. Inicializando sistema de otimização...`);
                 
                 await initializeOptimizedCaches();
@@ -1596,6 +1598,7 @@ async function createBotSocket(authDir) {
                 console.log(`📊 Configuração: ${messageQueue.batchSize} lotes de ${messageQueue.messagesPerBatch} mensagens (${messageQueue.batchSize * messageQueue.messagesPerBatch} msgs paralelas)`);
             }
             if (connection === 'close') {
+                if (currentSocket !== NazunaSock) return;
                 const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
                 const reasonMessage = {
                     [DisconnectReason.loggedOut]: 'Deslogado do WhatsApp',
@@ -1621,21 +1624,7 @@ async function createBotSocket(authDir) {
                     console.warn('⚠️ O WhatsApp informou uma sessão inválida ou encerrada. A autenticação foi preservada; tentando reconectar sem apagar o QR Code.');
                 }
                 
-                // Delay antes de reconectar baseado no motivo
-                let reconnectDelay = 5000;
-                if (reason === DisconnectReason.timedOut) {
-                    reconnectDelay = 3000; // Reconexão mais rápida para timeout
-                } else if (reason === DisconnectReason.connectionLost) {
-                    reconnectDelay = 2000; // Reconexão ainda mais rápida para perda de conexão
-                } else if (reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession) {
-                    reconnectDelay = 5000; // Reconecta rapidamente sem apagar a autenticação
-                }
-                
-                console.log(`🔄 Aguardando ${reconnectDelay / 1000} segundos antes de reconectar...`);
-                setTimeout(() => {
-                    reconnectAttempts = 0; // Reset ao reconectar por desconexão normal
-                    startNazu();
-                }, reconnectDelay); // <--- CORREÇÃO APLICADA AQUI
+                scheduleReconnect(reason);
             }
         });
         return NazunaSock;
@@ -1648,21 +1637,31 @@ async function createBotSocket(authDir) {
 let reconnectAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_DELAY_BASE = 5000; // 5 segundos base
+let reconnectTimer = null;
+let currentSocket = null;
+
+function scheduleReconnect(reason) {
+    if (reconnectTimer) {
+        console.log('ℹ️ Reconexão já agendada; ignorando evento duplicado.');
+        return;
+    }
+
+    reconnectAttempts = Math.min(reconnectAttempts + 1, MAX_RECONNECT_ATTEMPTS);
+    const reasonDelay = reason === DisconnectReason.connectionLost ? 3000 : RECONNECT_DELAY_BASE;
+    const backoff = Math.min(reasonDelay * Math.pow(1.5, reconnectAttempts - 1), 60000);
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        startNazu();
+    }, backoff);
+    console.log(`🔄 Reconexão ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} agendada em ${Math.ceil(backoff / 1000)}s.`);
+}
 
 async function startNazu() {
     try {
-        reconnectAttempts = 0; // Reset contador ao conectar com sucesso
         console.log('🚀 Iniciando Nazuna...');
         await createBotSocket(AUTH_DIR);
     } catch (err) {
-        reconnectAttempts++;
-        console.error(`❌ Erro ao iniciar o bot (tentativa ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}): ${err.message}`);
-        
-        // Se excedeu tentativas, para de tentar
-        if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-            console.error(`❌ Máximo de tentativas de reconexão alcançado (${MAX_RECONNECT_ATTEMPTS}). Parando...`);
-            process.exit(1);
-        }
+        console.error(`❌ Erro ao iniciar o bot: ${err.message}`);
         
         if (err.message.includes('ENOSPC') || err.message.includes('ENOMEM')) {
             console.log('🧹 Tentando limpeza de emergência...');
@@ -1674,13 +1673,7 @@ async function startNazu() {
             }
         }
         
-        // Delay exponencial (backoff) para evitar spam de conexões
-        const delay = Math.min(RECONNECT_DELAY_BASE * Math.pow(1.5, reconnectAttempts - 1), 60000);
-        console.log(`🔄 Aguardando ${Math.round(delay / 1000)} segundos antes de tentar novamente...`);
-        
-        setTimeout(() => {
-            startNazu();
-        }, delay);
+        scheduleReconnect(DisconnectReason.connectionLost);
     }
 }
 

@@ -33,6 +33,10 @@ class RentalExpirationManager {
 
   async initialize() {
     try {
+      if (this.isRunning) {
+        return true;
+      }
+
       // Ensure logs directory exists
       const logDir = path.dirname(this.config.logFile);
       await fs.mkdir(logDir, { recursive: true });
