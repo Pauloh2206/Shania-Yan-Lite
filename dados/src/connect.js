@@ -1603,7 +1603,7 @@ async function createBotSocket(authDir) {
                 } else if (reason === DisconnectReason.connectionLost) {
                     reconnectDelay = 2000; // Reconexão ainda mais rápida para perda de conexão
                 } else if (reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession) {
-                    reconnectDelay = 15000; // Dá tempo para o estado da sessão estabilizar sem apagar a autenticação
+                    reconnectDelay = 5000; // Reconecta rapidamente sem apagar a autenticação
                 }
                 
                 console.log(`🔄 Aguardando ${reconnectDelay / 1000} segundos antes de reconectar...`);
