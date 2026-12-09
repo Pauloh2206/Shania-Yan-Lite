@@ -20,6 +20,34 @@ import RentalExpirationManager from './utils/rentalExpirationManager.js';
 import { getGroup } from './utils/groupStore.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 
+function terminalTime(value = Date.now()) {
+    return new Date(value).toLocaleTimeString('pt-BR', { hour12: false });
+}
+
+function terminalError(error) {
+    const message = error?.message || String(error || 'erro desconhecido');
+    const status = error?.output?.statusCode || error?.statusCode || error?.status;
+    return status ? `${message} [HTTP ${status}]` : message;
+}
+
+function messageContext(info = {}) {
+    const jid = info.key?.remoteJid || 'conversa desconhecida';
+    const chat = jid.endsWith('@g.us') ? `grupo ${jid}` : `privado ${jid}`;
+    const content = info.message || {};
+    const type = Object.keys(content).find((key) => !['messageContextInfo', 'senderKeyDistributionMessage'].includes(key)) || 'mensagem';
+    const text = content.conversation
+        || content.extendedTextMessage?.text
+        || content.imageMessage?.caption
+        || content.videoMessage?.caption
+        || '';
+    const firstToken = String(text).trim().match(/^[\/!#.$%][^\s]{1,30}/)?.[0];
+    return `${chat} | ${firstToken ? `comando ${firstToken}` : type}`;
+}
+
+function logIncomingMessage(info) {
+    console.log(`📨 ${terminalTime()} | ${messageContext(info)}`);
+}
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const WELCOME_MEDIA_BASE_PATH = path.join(__dirname, '..', 'midias', 'welcome_bot'); 
@@ -244,9 +272,7 @@ class MessageQueue {
 
     async handleProcessingError(item, error) {
         this.stats.totalErrors++;
-        
-        console.error(`❌ Queue processing error for message ${item.id}:`, error.message);
-        
+
         if (this.errorHandler) {
             try {
                 await this.errorHandler(item, error);
@@ -1388,8 +1414,9 @@ async function createBotSocket(authDir) {
         let messagesListenerAttached = false;
 
         const queueErrorHandler = async (item, error) => {
-            console.error(`❌ Critical error processing message ${item.id}:`, error);
-            
+            const context = messageContext(item.message);
+            console.error(`❌ ${terminalTime()} | Falha ao processar | ${context} | ${terminalError(error)}`);
+
             if (error.message.includes('ENOSPC') || error.message.includes('ENOMEM')) {
                 console.error('🚨 Critical system error detected, triggering emergency cleanup...');
                 try {
@@ -1399,14 +1426,9 @@ async function createBotSocket(authDir) {
                 }
             }
             
-            console.error({
-                messageId: item.id,
-                errorType: error.constructor.name,
-                errorMessage: error.message,
-                stack: error.stack,
-                messageTimestamp: item.timestamp,
-                queueStatus: messageQueue.getStatus()
-            });
+            if (!/bad-request|timeout|timed out|408/i.test(terminalError(error))) {
+                console.error(`   ID interno: ${item.id} | Tipo: ${error.constructor?.name || 'Error'}`);
+            }
         };
 
         messageQueue.setErrorHandler(queueErrorHandler);
@@ -1429,7 +1451,10 @@ async function createBotSocket(authDir) {
             
             // Processa mensagem
             if (typeof indexModule === 'function') {
+                const startedAt = Date.now();
+                logIncomingMessage(info);
                 await indexModule(NazunaSock, info, null, messagesCache, rentalExpirationManager);
+                console.log(`✅ ${terminalTime()} | Processada em ${Date.now() - startedAt}ms | ${messageContext(info)}`);
             } else {
                 throw new Error('Módulo index.js não é uma função válida. Verifique o arquivo index.js.');
             }
@@ -1448,7 +1473,7 @@ async function createBotSocket(authDir) {
                 // mas não pode ficar sem listener enquanto a conexão inicializa.
                 if (m.type !== 'notify') return;
 
-                console.log(`📨 ${m.messages.length} mensagem(ns) recebida(s)`);
+                console.log(`📦 ${terminalTime()} | ${m.messages.length} mensagem(ns) recebida(s) | fila ${messageQueue.getStatus().queueLength}`);
                     
                 try {
                     const messageProcessingPromises = m.messages.map(info =>
@@ -1713,8 +1738,12 @@ async function gracefulShutdown(signal) {
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
+process.on('unhandledRejection', (reason) => {
+    console.error(`❌ ${terminalTime()} | Promise rejeitada | ${terminalError(reason)}`);
+});
+
 process.on('uncaughtException', async (error) => {
-    console.error('🚨 Erro não capturado:', error.message);
+    console.error(`🚨 ${terminalTime()} | Erro não capturado | ${terminalError(error)}`);
     
     if (error.message.includes('ENOSPC') || error.message.includes('ENOMEM')) {
         try {
