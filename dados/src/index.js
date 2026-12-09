@@ -203,7 +203,27 @@ async function startSubownerRequest(sock, message, from, sender, action) {
     '⚠️ Não envie o código neste grupo.',
     `⏳ Você tem ${Math.round((pending.expiresAt - Date.now()) / 60000)} minutos para concluir.`
   ].join('\n');
-  return send(sock, from, text);
+  if (!isGroup) return send(sock, from, text);
+
+  const privateJid = canonicalJid(sender || message?.key?.participantAlt || message?.key?.participant || '');
+  const privateText = [
+    text,
+    '',
+    '📩 Esta é a continuação privada da solicitação iniciada no grupo.',
+    'Envie o código mestre somente nesta conversa.',
+    '',
+    '⚠️ Nunca compartilhe esse código no grupo.'
+  ].join('\n');
+
+  const results = await Promise.allSettled([
+    send(sock, from, text),
+    privateJid && !privateJid.endsWith('@g.us')
+      ? send(sock, privateJid, privateText)
+      : Promise.resolve()
+  ]);
+  const groupResult = results[0];
+  if (groupResult.status === 'rejected') throw groupResult.reason;
+  return groupResult.value;
 }
 
 async function startMasterCodeChange(sock, message, from) {
