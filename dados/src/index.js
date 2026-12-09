@@ -195,28 +195,24 @@ async function startSubownerRequest(sock, message, from, sender, action) {
 
   const pending = createPendingSubownerRequest(senderJids, action);
   const actionLabel = action === 'revoke' ? 'revogar seu próprio acesso de subdono' : 'ativar seu acesso de subdono';
-  const text = [
+  const groupText = [
     `🔐 *SOLICITAÇÃO DE ${action === 'revoke' ? 'REVOGAÇÃO' : 'AUTORIZAÇÃO'} INICIADA*`,
     '',
-    `Para ${actionLabel}, envie o código mestre no privado deste bot.`,
-    '',
-    '⚠️ Não envie o código neste grupo.',
+    `Para ${actionLabel}, continue no privado deste bot.`,
     `⏳ Você tem ${Math.round((pending.expiresAt - Date.now()) / 60000)} minutos para concluir.`
   ].join('\n');
-  if (!isGroup) return send(sock, from, text);
+  if (!isGroup) return send(sock, from, groupText);
 
   const privateJid = canonicalJid(sender || message?.key?.participantAlt || message?.key?.participant || '');
   const privateText = [
-    text,
+    `🔐 *SOLICITAÇÃO DE ${action === 'revoke' ? 'REVOGAÇÃO' : 'AUTORIZAÇÃO'}*`,
     '',
-    '📩 Esta é a continuação privada da solicitação iniciada no grupo.',
-    'Envie o código mestre somente nesta conversa.',
-    '',
-    '⚠️ Nunca compartilhe esse código no grupo.'
+    'Envie agora o código mestre nesta conversa.',
+    `⏳ Prazo: ${Math.round((pending.expiresAt - Date.now()) / 60000)} minutos.`
   ].join('\n');
 
   const results = await Promise.allSettled([
-    send(sock, from, text),
+    send(sock, from, groupText),
     privateJid && !privateJid.endsWith('@g.us')
       ? send(sock, privateJid, privateText)
       : Promise.resolve()
@@ -305,6 +301,11 @@ async function handleSubownerCodeMessage(sock, message, from, body) {
     return true;
   }
   if (request.action === 'auth') {
+    if (isOwner(from)) {
+      clearPendingSubownerRequest(key);
+      await send(sock, from, 'ℹ️ Você é o dono principal e já possui acesso total. Não é necessário ser cadastrado como subdono.');
+      return true;
+    }
     const added = await addSubowner(canonicalJid(from));
     clearPendingSubownerRequest(key);
     await send(sock, from, added
