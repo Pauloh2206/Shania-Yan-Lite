@@ -445,18 +445,6 @@ const ask = (question) => {
     }));
 };
 
-async function clearAuthDir() {
-    try {
-        await fsPromises.rm(AUTH_DIR, {
-            recursive: true,
-            force: true
-        });
-        console.log(`🗑️ Pasta de autenticação (${AUTH_DIR}) excluída com sucesso.`);
-    } catch (err) {
-        console.error(`❌ Erro ao excluir pasta de autenticação: ${err.message}`);
-    }
-}
-
 async function loadGroupSettings(groupId) {
     const groupFilePath = path.join(DATABASE_DIR, 'grupos', `${groupId}.json`);
     try {
@@ -1605,8 +1593,7 @@ async function createBotSocket(authDir) {
                 }
                 
                 if (reason === DisconnectReason.badSession || reason === DisconnectReason.loggedOut) {
-                    await clearAuthDir();
-                    console.log('🔄 Nova autenticação será necessária na próxima inicialização.');
+                    console.warn('⚠️ O WhatsApp informou uma sessão inválida ou encerrada. A autenticação foi preservada; tentando reconectar sem apagar o QR Code.');
                 }
                 
                 // Delay antes de reconectar baseado no motivo
@@ -1616,7 +1603,7 @@ async function createBotSocket(authDir) {
                 } else if (reason === DisconnectReason.connectionLost) {
                     reconnectDelay = 2000; // Reconexão ainda mais rápida para perda de conexão
                 } else if (reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession) {
-                    reconnectDelay = 10000; // Delay maior para problemas de autenticação
+                    reconnectDelay = 15000; // Dá tempo para o estado da sessão estabilizar sem apagar a autenticação
                 }
                 
                 console.log(`🔄 Aguardando ${reconnectDelay / 1000} segundos antes de reconectar...`);
