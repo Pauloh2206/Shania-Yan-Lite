@@ -516,6 +516,7 @@ async function getMediaBuffer(media, type) {
 
 const MENU_MEDIA_DIR = path.join(process.cwd(), 'dados', 'midias');
 const MENU_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
+const PRIVATE_MENU_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'private-menu.gif');
 
 function findMenuMedia() {
   for (const extension of MENU_MEDIA_EXTENSIONS) {
@@ -525,8 +526,14 @@ function findMenuMedia() {
   return null;
 }
 
-async function sendMenuWithMedia(sock, message, from, menuText) {
-  const media = findMenuMedia();
+function findPrivateMenuMedia() {
+  return fsSync.existsSync(PRIVATE_MENU_MEDIA_PATH)
+    ? { path: PRIVATE_MENU_MEDIA_PATH, extension: 'gif' }
+    : null;
+}
+
+async function sendMenuWithMedia(sock, message, from, menuText, mediaOverride) {
+  const media = mediaOverride === undefined ? findMenuMedia() : mediaOverride;
   if (!media) return send(sock, from, menuText, { quoted: message });
 
   try {
@@ -1357,21 +1364,21 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'updateavisosglobal':
       return setGlobalUpdateNotifications(sock, message, from, args, prefix);
     case 'menu':
-      return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+      return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'), findPrivateMenuMedia());
     case 'moderacao':
     case 'menumod':
-      return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix), findPrivateMenuMedia());
     case 'menufig':
     case 'menusticker':
-      return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix), findPrivateMenuMedia());
     case 'menuseguranca':
     case 'menuautorizacao':
     case 'menusubowner':
-      return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await securityMenu(prefix), findPrivateMenuMedia());
     case 'menuutilidade':
-      return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix), findPrivateMenuMedia());
     case 'configgrupo':
-      return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await configMenu(prefix), findPrivateMenuMedia());
     case 'sticker':
     case 'st':
     case 'stk':
