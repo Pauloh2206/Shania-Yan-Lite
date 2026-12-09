@@ -17,6 +17,7 @@ function formatCommitLine(line) {
     .replace(/^[-*•]\s*/, '')
     .replace(/\s*\[skip version\]\s*/gi, ' ')
     .trim();
+  if (/^(co-authored-by|signed-off-by|reviewed-by|tested-by|reported-by|acked-by):/i.test(normalized)) return [];
   if (!normalized || /^atualizad[oa]\s+vers[aã]o\s+p[uú]blica\s+para\s+\d+\.\d+\.\d+$/i.test(normalized)) return [];
   const knownTranslations = {
     'handle pending updates and improve ping': [
