@@ -1507,6 +1507,7 @@ async function createBotSocket(authDir) {
         attachMessagesListener();
 
         let pairingCodeRequested = false;
+        let openInitializationStarted = false;
 
         NazunaSock.ev.on('connection.update', async (update) => {
             const {
@@ -1543,21 +1544,28 @@ async function createBotSocket(authDir) {
                 }
             }
             if (connection === 'open') {
-                reconnectAttempts = 0;
+                if (currentSocket !== NazunaSock || openInitializationStarted) return;
+                openInitializationStarted = true;
                 console.log(`🔄 Conexão aberta. Inicializando sistema de otimização...`);
                 
                 await initializeOptimizedCaches();
+                if (currentSocket !== NazunaSock) return;
 
                 await updateOwnerLid(NazunaSock);
+                if (currentSocket !== NazunaSock) return;
                 await notifyOwnerAboutFreshInstallation(NazunaSock);
+                if (currentSocket !== NazunaSock) return;
                 await checkForLiteUpdate(NazunaSock).catch((error) => {
                     console.warn(`⚠️ Verificação de atualização indisponível: ${error.message}`);
                 });
+                if (currentSocket !== NazunaSock) return;
                 startLiteUpdateMonitor(NazunaSock);
                 await performMigration(NazunaSock);
+                if (currentSocket !== NazunaSock) return;
                 
                 rentalExpirationManager.nazu = NazunaSock;
                 await rentalExpirationManager.initialize();
+                if (currentSocket !== NazunaSock) return;
                 
                 attachMessagesListener();
                 startCacheCleanup(); // Inicia o sistema de limpeza de cache
@@ -1596,9 +1604,20 @@ async function createBotSocket(authDir) {
                 
                 console.log(`✅ Bot ${nomebot} iniciado com sucesso! Prefixo: ${prefixo} | Dono: ${nomedono}`);
                 console.log(`📊 Configuração: ${messageQueue.batchSize} lotes de ${messageQueue.messagesPerBatch} mensagens (${messageQueue.batchSize * messageQueue.messagesPerBatch} msgs paralelas)`);
+                stableConnectionTimer = setTimeout(() => {
+                    if (currentSocket === NazunaSock) {
+                        reconnectAttempts = 0;
+                        console.log('🟢 Conexão estável por 30 segundos; contador de reconexão reiniciado.');
+                    }
+                }, 30_000);
             }
             if (connection === 'close') {
                 if (currentSocket !== NazunaSock) return;
+                currentSocket = null;
+                if (stableConnectionTimer) {
+                    clearTimeout(stableConnectionTimer);
+                    stableConnectionTimer = null;
+                }
                 const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
                 const reasonMessage = {
                     [DisconnectReason.loggedOut]: 'Deslogado do WhatsApp',
@@ -1639,6 +1658,8 @@ const MAX_RECONNECT_ATTEMPTS = 10;
 const RECONNECT_DELAY_BASE = 5000; // 5 segundos base
 let reconnectTimer = null;
 let currentSocket = null;
+let stableConnectionTimer = null;
+let socketCreationInProgress = false;
 
 function scheduleReconnect(reason) {
     if (reconnectTimer) {
@@ -1657,6 +1678,11 @@ function scheduleReconnect(reason) {
 }
 
 async function startNazu() {
+    if (socketCreationInProgress) {
+        console.log('ℹ️ Inicialização já em andamento; nova tentativa ignorada.');
+        return;
+    }
+    socketCreationInProgress = true;
     try {
         console.log('🚀 Iniciando Nazuna...');
         await createBotSocket(AUTH_DIR);
@@ -1672,8 +1698,10 @@ async function startNazu() {
                 console.error('❌ Falha na limpeza de emergência:', cleanupErr.message);
             }
         }
-        
+
         scheduleReconnect(DisconnectReason.connectionLost);
+    } finally {
+        socketCreationInProgress = false;
     }
 }
 
