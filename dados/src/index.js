@@ -1357,21 +1357,21 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'updateavisosglobal':
       return setGlobalUpdateNotifications(sock, message, from, args, prefix);
     case 'menu':
-      return send(sock, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+      return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
     case 'moderacao':
     case 'menumod':
-      return send(sock, from, await moderationMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix));
     case 'menufig':
     case 'menusticker':
-      return send(sock, from, await stickerMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
     case 'menuseguranca':
     case 'menuautorizacao':
     case 'menusubowner':
-      return send(sock, from, await securityMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
     case 'menuutilidade':
-      return send(sock, from, await utilityMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo':
-      return send(sock, from, await configMenu(prefix));
+      return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'sticker':
     case 'st':
     case 'stk':
