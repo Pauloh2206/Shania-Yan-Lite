@@ -306,23 +306,11 @@ async function generateSubownerKey(sock, from) {
     editing = false;
   }, 350);
   progressTimer.unref?.();
-  const { code, expiresAt } = await generateOneTimeSubownerKey();
+  const { code } = await generateOneTimeSubownerKey();
   await new Promise((resolve) => setTimeout(resolve, 1200));
   clearInterval(progressTimer);
   try {
-    return await sock.sendMessage(from, { text: [
-      '🔑 *CHAVE DE USO ÚNICO*',
-      '',
-      '✅ Chave gerada com sucesso:',
-      '',
-      `*${code}*`,
-      '',
-      'Envie esta chave para a pessoa que iniciou o /autorizarsub.',
-      'Ela poderá ser usada uma única vez.',
-      `⏳ Validade: ${Math.ceil((expiresAt - Date.now()) / 60000)} minutos.`,
-      '',
-      '⚠️ Não publique a chave em grupos.'
-    ].join('\n'), edit: progressMessage?.key });
+    return await sock.sendMessage(from, { text: code, edit: progressMessage?.key });
   } catch {
     return send(sock, from, `🔑 Chave de uso único: ${code}`);
   }
