@@ -1,11 +1,10 @@
-const box = (title, lines, footer = '') => [
-  `╭━━━⊱ ${title} ⊰━━━╮`,
-  '│',
-  ...lines.map((line) => line === '│' ? '│' : `│ ${line}`),
-  '│',
-  '╰━━━━━━━━━━━━━━━━━━━━╯',
-  footer
-].filter(Boolean).join('\n');
+const categoryMenu = (icon, title, lines, footer = '') => [
+  `🌸 *${icon} ${title}*`,
+  '_Central de comandos_',
+  '',
+  ...lines,
+  ...(footer ? ['', footer] : [])
+].join('\n');
 
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite') {
   return [
@@ -35,7 +34,7 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
 }
 
 export async function groupMenu(prefix = '/') {
-  return box('👥 GERENCIAMENTO DE GRUPOS', [
+  return categoryMenu('👥', 'GRUPOS', [
     '*INFORMAÇÕES DO GRUPO*',
     `⚡ *${prefix}ping* — status do bot`,
     `🆔 *${prefix}idgrupo* — ID do grupo`,
@@ -53,7 +52,7 @@ export async function groupMenu(prefix = '/') {
 }
 
 export async function moderationMenu(prefix = '/') {
-  return box('🛡️ MODERAÇÃO', [
+  return categoryMenu('🛡️', 'MODERAÇÃO', [
     '*AÇÕES SOBRE MEMBROS*',
     `🚫 *${prefix}ban @pessoa* — remove`,
     `➕ *${prefix}add número* — adiciona`,
@@ -74,7 +73,7 @@ export async function moderationMenu(prefix = '/') {
 }
 
 export async function stickerMenu(prefix = '/') {
-  return box('🖼️ FIGURINHAS', [
+  return categoryMenu('🖼️', 'FIGURINHAS', [
     '*CRIAR FIGURINHAS*',
     `🎨 *${prefix}sticker* — imagem ou vídeo`,
     `✨ *${prefix}s* ou *${prefix}st* — atalhos`,
@@ -87,7 +86,7 @@ export async function stickerMenu(prefix = '/') {
 }
 
 export async function securityMenu(prefix = '/') {
-  return box('🔐 AUTORIZAÇÃO E SEGURANÇA', [
+  return categoryMenu('🔐', 'SEGURANÇA', [
     '*ACESSO DE SUBDONO*',
     `🔑 *${prefix}autorizarsub* — iniciar autorização`,
     `🚪 *${prefix}removersub* — remover seu próprio acesso`,
@@ -107,7 +106,7 @@ export async function securityMenu(prefix = '/') {
 }
 
 export async function configMenu(prefix = '/') {
-  return box('⚙️ CONFIGURAÇÃO DO GRUPO', [
+  return categoryMenu('⚙️', 'SISTEMA', [
     '*CONSULTA E REGRAS*',
     `📊 *${prefix}config* — ver configurações atuais`,
     `📜 *${prefix}setregras texto*`,
@@ -131,7 +130,7 @@ export async function configMenu(prefix = '/') {
 }
 
 export async function utilityMenu(prefix = '/') {
-  return box('🧰 UTILIDADES', [
+  return categoryMenu('🧰', 'UTILIDADES', [
     '*FERRAMENTAS RÁPIDAS*',
     `🏓 *${prefix}ping* — status do bot`,
     `🎵 *${prefix}play música* — áudio do YouTube (dono/subdono)`,
