@@ -1157,6 +1157,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const senderIsAdmin = isOwner(sender) || senderIsSubowner || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
+  if (['play', 'scs'].includes(command) && !isOwner(sender) && !senderIsSubowner) {
+    return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
+  }
   if (['autorizarsub', 'autorizar-sub'].includes(command)) {
     return startSubownerRequest(sock, message, from, sender, 'auth');
   }
@@ -1347,6 +1350,11 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 }
 
 async function privateCommandHandler(sock, message, from, command, args, prefix) {
+  if (['play', 'scs'].includes(command)
+    && !isOwner(from)
+    && !(await isSubowner(messageJids(message, from)))) {
+    return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
+  }
   switch (command) {
     case 'autorizarsub':
     case 'autorizar-sub':

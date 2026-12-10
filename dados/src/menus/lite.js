@@ -78,7 +78,7 @@ export async function stickerMenu(prefix = '/') {
     '*CRIAR FIGURINHAS*',
     `🎨 *${prefix}sticker* — imagem ou vídeo`,
     `✨ *${prefix}s* ou *${prefix}st* — atalhos`,
-    `🎵 *${prefix}scs* — figurinha com som`,
+    `🎵 *${prefix}scs* — figurinha com som (dono/subdono)`,
     '',
     '*FERRAMENTAS*',
     `🖼️ *${prefix}toimg* — figurinha para imagem`,
@@ -129,8 +129,8 @@ export async function utilityMenu(prefix = '/') {
   return box('🧰 UTILIDADES', [
     '*FERRAMENTAS RÁPIDAS*',
     `🏓 *${prefix}ping* — status do bot`,
-    `🎵 *${prefix}play música* — áudio do YouTube`,
+    `🎵 *${prefix}play música* — áudio do YouTube (dono/subdono)`,
     '',
-    '*Mais utilidades serão adicionadas aqui.*'
+    '*Play e SCS são exclusivos do dono e dos subdonos autorizados.*'
   ], `_${prefix}menu para voltar_`);
 }
