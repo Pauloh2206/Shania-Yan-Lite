@@ -290,17 +290,18 @@ async function removeSubownerByIndex(sock, from, args, prefix, requester = from)
 async function generateSubownerKey(sock, from) {
   if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode gerar chaves de subdono.');
   const { code, expiresAt } = await generateOneTimeSubownerKey();
-  return send(sock, from, [
+  await send(sock, from, [
     '🔑 *CHAVE DE USO ÚNICO*',
-    '',
-    `*${code}*`,
     '',
     'Envie esta chave para a pessoa que iniciou o /autorizarsub.',
     'Ela poderá ser usada uma única vez.',
     `⏳ Validade: ${Math.ceil((expiresAt - Date.now()) / 60000)} minutos.`,
     '',
-    '⚠️ Não publique esta chave em grupos.'
+    '⚠️ Não publique a chave em grupos.',
+    '',
+    '📋 Copie a próxima mensagem e envie para a pessoa.'
   ].join('\n'));
+  return send(sock, from, code);
 }
 
 async function handleSubownerCodeMessage(sock, message, from, body) {
