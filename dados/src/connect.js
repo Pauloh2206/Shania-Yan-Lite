@@ -1204,9 +1204,12 @@ async function checkForLiteUpdate(NazunaSock) {
         remoteSha: status.remoteSha,
         lastCheckedAt: now
     };
+    const notificationMarker = status.remoteVersion || status.nextVersion || status.remoteSha;
 
-    // A mesma versão só pode gerar um aviso ao dono. Um novo SHA gera um novo aviso.
-    if (state.lastNotifiedSha !== status.remoteSha) {
+    // A mesma versão pública só pode gerar um aviso ao dono.
+    // O SHA continua como fallback quando o version.json remoto não está disponível.
+    if (state.lastNotifiedVersion !== notificationMarker
+        && state.lastNotifiedSha !== status.remoteSha) {
         const ownerJids = [
             config.lidowner,
             `${numerodono}@s.whatsapp.net`
@@ -1226,12 +1229,14 @@ async function checkForLiteUpdate(NazunaSock) {
             throw lastOwnerError || new Error('Nenhum JID do dono está disponível');
         }
         patch.lastNotifiedSha = status.remoteSha;
+        patch.lastNotifiedVersion = notificationMarker;
     }
     await writeUpdateState(patch);
 
     // O aviso para grupos é controlado por SHA e por JID. Assim, uma nova
     // checagem pode continuar de onde parou sem repetir mensagens já enviadas.
-    const notifiedGroups = state.groupNotificationSha === status.remoteSha
+    const notifiedGroups = (state.groupNotificationVersion === notificationMarker
+        || (!state.groupNotificationVersion && state.groupNotificationSha === status.remoteSha))
         ? new Set(Array.isArray(state.groupNotificationJids) ? state.groupNotificationJids : [])
         : new Set();
     const participatingGroups = await NazunaSock.groupFetchAllParticipating();
@@ -1253,6 +1258,7 @@ async function checkForLiteUpdate(NazunaSock) {
     }
 
     patch.groupNotificationSha = status.remoteSha;
+    patch.groupNotificationVersion = notificationMarker;
     patch.groupNotificationJids = [...notifiedGroups];
     await writeUpdateState(patch);
 }

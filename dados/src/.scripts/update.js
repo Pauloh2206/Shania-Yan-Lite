@@ -645,6 +645,7 @@ try {
    displayVersion: installedVersion,
    lastChangelog: versionStatus.changelog,
    lastNotifiedSha: installedSha,
+   lastNotifiedVersion: installedVersion,
    lastCheckedAt: new Date().toISOString()
   });
   printDetail(`✅ Versão amigável instalada: ${installedVersion}.`);
