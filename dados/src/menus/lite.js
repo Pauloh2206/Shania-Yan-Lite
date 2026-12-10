@@ -103,7 +103,7 @@ export async function securityMenu(prefix = '/') {
     'A autorização é concluída no privado.',
     'O código nunca deve ser enviado em grupos.',
     'Cada solicitação expira em 2 minutos.'
-  ], '_O código mestre é configurado pelo dono principal._');
+  ], '_O dono pode usar estes comandos no privado ou em um grupo._');
 }
 
 export async function configMenu(prefix = '/') {
