@@ -5,8 +5,12 @@ import path from 'node:path';
 const databaseDir = path.join(process.cwd(), 'dados', 'database');
 const configPath = path.join(databaseDir, 'subowner-config.json');
 const ownersPath = path.join(databaseDir, 'subowners.json');
+const keysPath = path.join(databaseDir, 'subowner-keys.json');
+const SUBOWNER_KEY_TTL = 10 * 60 * 1000;
+const USED_KEY_RETENTION = 5 * 60 * 1000;
 let configCache;
 let ownersCache;
+let keysCache;
 let writeQueue = Promise.resolve();
 
 const emptyConfig = () => ({
@@ -124,4 +128,69 @@ export async function removeSubowner(jid) {
   if (owners.subowners.length === before) return false;
   await saveJson(ownersPath, owners);
   return true;
+}
+
+function normalizeKeys(value) {
+  const source = Array.isArray(value?.keys) ? value.keys : [];
+  return {
+    keys: source
+      .filter((entry) => entry && typeof entry === 'object' && entry.hash)
+      .map((entry) => ({
+        hash: String(entry.hash),
+        createdAt: Number(entry.createdAt) || Date.now(),
+        expiresAt: Number(entry.expiresAt) || 0,
+        usedAt: Number(entry.usedAt) || 0
+      }))
+  };
+}
+
+function hashOneTimeKey(value = '') {
+  return crypto.createHash('sha256').update(String(value).trim().toUpperCase(), 'utf8').digest('hex');
+}
+
+async function getKeys() {
+  if (!keysCache) keysCache = normalizeKeys(await readJson(keysPath, () => ({ keys: [] })));
+  return keysCache;
+}
+
+async function cleanKeys() {
+  const keys = await getKeys();
+  const now = Date.now();
+  const before = keys.keys.length;
+  keys.keys = keys.keys.filter((entry) => entry.usedAt
+    ? now - entry.usedAt < USED_KEY_RETENTION
+    : entry.expiresAt > now);
+  if (keys.keys.length !== before) await saveJson(keysPath, keys);
+  return keys;
+}
+
+export async function generateOneTimeSubownerKey() {
+  const keys = await cleanKeys();
+  let code;
+  let hash;
+  do {
+    const parts = [
+      crypto.randomBytes(3).toString('hex').toUpperCase(),
+      crypto.randomBytes(3).toString('hex').toUpperCase(),
+      crypto.randomBytes(3).toString('hex').toUpperCase()
+    ];
+    code = `SY-${parts.join('-')}`;
+    hash = hashOneTimeKey(code);
+  } while (keys.keys.some((entry) => entry.hash === hash));
+  const now = Date.now();
+  keys.keys.push({ hash, createdAt: now, expiresAt: now + SUBOWNER_KEY_TTL, usedAt: 0 });
+  await saveJson(keysPath, keys);
+  return { code, expiresAt: now + SUBOWNER_KEY_TTL };
+}
+
+export async function consumeOneTimeSubownerKey(value = '') {
+  const keys = await cleanKeys();
+  const hash = hashOneTimeKey(value);
+  const entry = keys.keys.find((item) => item.hash === hash);
+  if (!entry) return 'invalid';
+  if (entry.usedAt) return 'used';
+  if (entry.expiresAt <= Date.now()) return 'invalid';
+  entry.usedAt = Date.now();
+  await saveJson(keysPath, keys);
+  return 'valid';
 }

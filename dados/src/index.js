@@ -13,8 +13,10 @@ import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configM
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
+  consumeOneTimeSubownerKey,
   getSubownerConfig,
   getSubowners,
+  generateOneTimeSubownerKey,
   isSubowner,
   isValidMasterCode,
   markOwnerNoticeSent,
@@ -62,7 +64,7 @@ function getOwnerConfig() {
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
-  'alterarsenha', 'alterarcodigosub',
+  'alterarsenha', 'alterarcodigosub', 'gerarchavesub',
   'menuseguranca', 'menuautorizacao', 'menusubowner',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
@@ -285,6 +287,22 @@ async function removeSubownerByIndex(sock, from, args, prefix, requester = from)
     : '⚠️ Não foi possível remover o subdono.');
 }
 
+async function generateSubownerKey(sock, from) {
+  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode gerar chaves de subdono.');
+  const { code, expiresAt } = await generateOneTimeSubownerKey();
+  return send(sock, from, [
+    '🔑 *CHAVE DE USO ÚNICO*',
+    '',
+    `*${code}*`,
+    '',
+    'Envie esta chave para a pessoa que iniciou o /autorizarsub.',
+    'Ela poderá ser usada uma única vez.',
+    `⏳ Validade: ${Math.ceil((expiresAt - Date.now()) / 60000)} minutos.`,
+    '',
+    '⚠️ Não publique esta chave em grupos.'
+  ].join('\n'));
+}
+
 async function handleSubownerCodeMessage(sock, message, from, body) {
   if (from.endsWith('@g.us')) return false;
   const jids = messageJids(message, from);
@@ -331,7 +349,15 @@ async function handleSubownerCodeMessage(sock, message, from, body) {
     return true;
   }
 
-  if (!matchesMasterCode(body, subownerConfig.masterCodeHash)) {
+  let oneTimeKeyStatus = 'invalid';
+  if (request.action === 'auth') oneTimeKeyStatus = await consumeOneTimeSubownerKey(body);
+  if (oneTimeKeyStatus === 'used') {
+    await send(sock, from, '⚠️ Esta chave de uso único já foi utilizada.');
+    return true;
+  }
+  const validAuthorization = oneTimeKeyStatus === 'valid'
+    || matchesMasterCode(body, subownerConfig.masterCodeHash);
+  if (!validAuthorization) {
     request.attempts += 1;
     if (request.attempts >= 3) {
       clearPendingSubownerRequest(key);
@@ -1217,6 +1243,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   if (['listsubdonos', 'listarsubdonos'].includes(command)) {
     return listSubowners(sock, from, sender);
   }
+  if (command === 'gerarchavesub') {
+    return send(sock, from, '🔐 Por segurança, gere a chave no privado do dono principal.');
+  }
   if (['autorizarsub', 'autorizar-sub'].includes(command)) {
     return startSubownerRequest(sock, message, from, sender, 'auth');
   }
@@ -1413,6 +1442,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
   switch (command) {
+    case 'gerarchavesub':
+      return generateSubownerKey(sock, from);
     case 'addsubdono':
       return addSubownerDirectly(sock, message, from, args, prefix);
     case 'remsubdono':
