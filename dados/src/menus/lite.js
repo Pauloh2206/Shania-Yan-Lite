@@ -96,6 +96,7 @@ export async function securityMenu(prefix = '/') {
     `📋 *${prefix}listsubdonos* — listar com numeração`,
     `➖ *${prefix}remsubdono número* — remover pela lista`,
     `🔑 *${prefix}gerarchavesub* — gerar chave de uso único`,
+    `📘 *${prefix}ajudachavesub* — tutorial rápido`,
     '',
     '*CÓDIGO MESTRE — SOMENTE DONO*',
     `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,

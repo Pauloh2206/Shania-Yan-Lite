@@ -64,7 +64,7 @@ function getOwnerConfig() {
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
-  'alterarsenha', 'alterarcodigosub', 'gerarchavesub',
+  'alterarsenha', 'alterarcodigosub', 'gerarchavesub', 'ajudachavesub', 'tutorialsub',
   'menuseguranca', 'menuautorizacao', 'menusubowner',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
@@ -314,6 +314,28 @@ async function generateSubownerKey(sock, from) {
   } catch {
     return send(sock, from, `🔑 Chave de uso único: ${code}`);
   }
+}
+
+function subownerKeyHelp(prefix = '/') {
+  return [
+    '🔐 *TUTORIAL RÁPIDO — CHAVE DE SUBDONO*',
+    '',
+    `1. A pessoa envia *${prefix}autorizarsub* no grupo ou no privado.`,
+    '2. O bot orienta a continuação no privado.',
+    `3. O dono usa *${prefix}gerarchavesub* no próprio privado.`,
+    '4. A mensagem carrega e depois mostra somente a chave.',
+    '5. O dono copia a chave e envia para a pessoa autorizada.',
+    '6. A pessoa cola a chave no privado do bot.',
+    '',
+    '⏳ A chave vale por 10 minutos.',
+    '🎟️ Depois do primeiro uso, ela não pode ser reutilizada.',
+    '⚠️ Durante alguns minutos, uma nova tentativa informa que a chave já foi utilizada.',
+    '🧹 Depois da limpeza automática, a mesma chave retorna apenas como inválida.',
+    '',
+    'O código mestre de quatro palavras continua disponível como alternativa.',
+    '',
+    `Use *${prefix}menuseguranca* para ver os comandos relacionados.`
+  ].join('\n');
 }
 
 async function handleSubownerCodeMessage(sock, message, from, body) {
@@ -1259,6 +1281,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   if (command === 'gerarchavesub') {
     return send(sock, from, '🔐 Por segurança, gere a chave no privado do dono principal.');
   }
+  if (['ajudachavesub', 'tutorialsub'].includes(command)) {
+    return send(sock, from, subownerKeyHelp(prefix));
+  }
   if (['autorizarsub', 'autorizar-sub'].includes(command)) {
     return startSubownerRequest(sock, message, from, sender, 'auth');
   }
@@ -1455,6 +1480,9 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
   switch (command) {
+    case 'ajudachavesub':
+    case 'tutorialsub':
+      return send(sock, from, subownerKeyHelp(prefix));
     case 'gerarchavesub':
       return generateSubownerKey(sock, from);
     case 'addsubdono':
