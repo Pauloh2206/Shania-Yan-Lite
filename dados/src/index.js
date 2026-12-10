@@ -14,6 +14,7 @@ import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/ver
 import {
   addSubowner,
   getSubownerConfig,
+  getSubowners,
   isSubowner,
   isValidMasterCode,
   markOwnerNoticeSent,
@@ -60,7 +61,8 @@ function getOwnerConfig() {
 }
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
-  'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'alterarsenha', 'alterarcodigosub',
+  'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
+  'alterarsenha', 'alterarcodigosub',
   'menuseguranca', 'menuautorizacao', 'menusubowner',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
@@ -235,6 +237,51 @@ async function startMasterCodeChange(sock, message, from) {
     '',
     '⏳ A solicitação expira em 2 minutos.'
   ].join('\n'));
+}
+
+function formatSubownerJid(jid = '') {
+  const normalized = canonicalJid(jid);
+  return normalized.endsWith('@s.whatsapp.net')
+    ? normalized.replace('@s.whatsapp.net', '')
+    : normalized;
+}
+
+async function listSubowners(sock, from) {
+  const { subowners } = await getSubowners();
+  if (!subowners.length) return send(sock, from, 'ℹ️ Não há subdonos autorizados.');
+  const lines = subowners.map((entry, index) => `${index + 1}. ${formatSubownerJid(entry.jid)}`);
+  return send(sock, from, [
+    '👥 *SUBDONOS AUTORIZADOS*',
+    '',
+    ...lines,
+    '',
+    'Para remover: /remsubdono número'
+  ].join('\n'));
+}
+
+async function addSubownerDirectly(sock, message, from, args, prefix) {
+  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode adicionar subdonos.');
+  const target = targetFromMessage(message, args);
+  if (!target) return send(sock, from, `Use ${prefix}addsubdono @pessoa, respondendo à mensagem dela ou informando o número.`);
+  if (isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
+  if (await isSubowner(target)) return send(sock, from, 'ℹ️ Este usuário já é subdono.');
+  const added = await addSubowner(target);
+  return send(sock, from, added
+    ? `✅ ${mention(target)} foi adicionado como subdono.`
+    : '⚠️ Não foi possível adicionar este usuário como subdono.', { mentions: [target] });
+}
+
+async function removeSubownerByIndex(sock, from, args, prefix) {
+  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode remover subdonos.');
+  const index = Number(args[0]);
+  if (!Number.isInteger(index) || index < 1) return send(sock, from, `Use ${prefix}remsubdono número. Exemplo: ${prefix}remsubdono 1`);
+  const { subowners } = await getSubowners();
+  const selected = subowners[index - 1];
+  if (!selected) return send(sock, from, '⚠️ Não existe subdono nessa numeração.');
+  const removed = await removeSubowner(selected.jid);
+  return send(sock, from, removed
+    ? `✅ Subdono número ${index} removido: ${formatSubownerJid(selected.jid)}.`
+    : '⚠️ Não foi possível remover o subdono.');
 }
 
 async function handleSubownerCodeMessage(sock, message, from, body) {
@@ -1160,6 +1207,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   if (['play', 'scs'].includes(command) && !isOwner(sender) && !senderIsSubowner) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
+  if (['addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos'].includes(command)) {
+    return send(sock, from, '🔐 Este comando só pode ser usado no privado do dono principal.');
+  }
   if (['autorizarsub', 'autorizar-sub'].includes(command)) {
     return startSubownerRequest(sock, message, from, sender, 'auth');
   }
@@ -1356,6 +1406,14 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
   switch (command) {
+    case 'addsubdono':
+      return addSubownerDirectly(sock, message, from, args, prefix);
+    case 'remsubdono':
+      return removeSubownerByIndex(sock, from, args, prefix);
+    case 'listsubdonos':
+    case 'listarsubdonos':
+      if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode listar os subdonos.');
+      return listSubowners(sock, from);
     case 'autorizarsub':
     case 'autorizar-sub':
       return startSubownerRequest(sock, message, from, from, 'auth');
