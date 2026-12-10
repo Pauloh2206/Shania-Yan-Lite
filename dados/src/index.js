@@ -307,7 +307,7 @@ async function generateSubownerKey(sock, from) {
   }, 350);
   progressTimer.unref?.();
   const { code } = await generateOneTimeSubownerKey();
-  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await new Promise((resolve) => setTimeout(resolve, 5000));
   clearInterval(progressTimer);
   try {
     return await sock.sendMessage(from, { text: code, edit: progressMessage?.key });
