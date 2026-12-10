@@ -289,18 +289,7 @@ async function removeSubownerByIndex(sock, from, args, prefix, requester = from)
 
 async function generateSubownerKey(sock, from) {
   if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode gerar chaves de subdono.');
-  const renderKeyProgress = (dots) => [
-    '╭━━━⊱ 🔐 *AUTORIZAÇÃO DE SUBDONO* ⊰━━━╮',
-    '│',
-    '│ 🔑 *Preparando chave segura*',
-    '│',
-    `│ ⏳ Gerando chave de uso único${'.'.repeat(dots)}`,
-    '│ 🔒 Protegendo autorização',
-    '│',
-    '│ Aguarde só um momento.',
-    '│',
-    '╰━━━━━━━━━━━━━━━━━━━━╯'
-  ].join('\n');
+  const renderKeyProgress = (dots) => `🔑 *GERANDO CHAVE DE USO ÚNICO*\n\n⏳ Aguarde${'.'.repeat(dots)}`;
   const progressMessage = await send(sock, from, renderKeyProgress(1));
   let frame = 0;
   let editing = false;
@@ -322,20 +311,17 @@ async function generateSubownerKey(sock, from) {
   clearInterval(progressTimer);
   try {
     return await sock.sendMessage(from, { text: [
-      '╭━━━⊱ ✅ *CHAVE PRONTA* ⊰━━━╮',
-      '│',
-      '│ 🔑 Chave de uso único:',
-      '│',
-      `│ *${code}*`,
-      '│',
-      '│ Envie para quem iniciou o',
-      '│ /autorizarsub no privado.',
-      `│ ⏳ Validade: ${Math.ceil((expiresAt - Date.now()) / 60000)} minutos.`,
-      '│',
-      '│ ⚠️ Use uma única vez e não publique',
-      '│ esta chave em grupos.',
-      '│',
-      '╰━━━━━━━━━━━━━━━━━━━━╯'
+      '🔑 *CHAVE DE USO ÚNICO*',
+      '',
+      '✅ Chave gerada com sucesso:',
+      '',
+      `*${code}*`,
+      '',
+      'Envie esta chave para a pessoa que iniciou o /autorizarsub.',
+      'Ela poderá ser usada uma única vez.',
+      `⏳ Validade: ${Math.ceil((expiresAt - Date.now()) / 60000)} minutos.`,
+      '',
+      '⚠️ Não publique a chave em grupos.'
     ].join('\n'), edit: progressMessage?.key });
   } catch {
     return send(sock, from, `🔑 Chave de uso único: ${code}`);
