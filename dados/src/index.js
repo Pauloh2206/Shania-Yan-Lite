@@ -71,9 +71,11 @@ const KNOWN_COMMANDS = new Set([
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
   'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'menuutilidade', 'configgrupo', 'config',
   'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
-  'infogrupo', 'admins', 'linkgrupo', 'regras', 'tagall', 'hidetag', 'ban', 'kick',
-  'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute', 'antilink',
-  'antiflood', 'antispam', 'setregras', 'setprefix', 'fechar', 'abrir', 'resetgrupo',
+  'infogrupo', 'admins', 'linkgrupo', 'linkgp', 'regras', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
+  'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
+  'mute', 'mutar', 'desmute', 'desmutar', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+  'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
+  'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
   'resetinstalacao'
 ]);
 function isOwner(jid = '') {
@@ -1297,16 +1299,18 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     return send(sock, from, '⚠️ O reset da instalação só pode ser iniciado no privado do dono principal.');
   }
   const adminOnly = new Set([
-    'ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute',
-    'tagall', 'hidetag', 'antilink', 'antiflood', 'antispam',
-    'setregras', 'setprefix', 'prefixo', 'fechar', 'abrir', 'resetgrupo',
+    'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
+    'mute', 'mutar', 'desmute', 'desmutar', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
+    'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+    'setregras', 'setprefix', 'setname', 'setdesc', 'prefixo',
+    'fechar', 'fechargrupo', 'closegp', 'fechargp', 'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
     'config', 'configuracao',
     'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao', 'updateavisos'
   ]);
 
   if (adminOnly.has(command) && !senderIsAdmin) return send(sock, from, 'Somente administradores podem usar este comando.');
 
-  if (['ban', 'kick', 'promover', 'promote', 'demover', 'demote', 'add', 'mute', 'desmute'].includes(command)) {
+  if (['ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add', 'mute', 'mutar', 'desmute', 'desmutar'].includes(command)) {
     const target = targetFromMessage(message, args);
     if (!target) return send(sock, from, `Responda ou mencione alguém. Exemplo: ${prefix}${command} @pessoa`);
     if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para executar esta ação.');
@@ -1315,7 +1319,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await sock.groupParticipantsUpdate(from, [target], 'add');
       return send(sock, from, `Usuário adicionado: ${mention(target)}`, { mentions: [target] });
     }
-    if (['ban', 'kick'].includes(command)) {
+    if (['ban', 'banir', 'kick', 'expulsar'].includes(command)) {
       await sock.groupParticipantsUpdate(from, [target], 'remove');
       return send(sock, from, `Usuário removido: ${mention(target)}`, { mentions: [target] });
     }
@@ -1323,14 +1327,14 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await sock.groupParticipantsUpdate(from, [target], 'promote');
       return send(sock, from, `Usuário promovido: ${mention(target)}`, { mentions: [target] });
     }
-    if (['demover', 'demote'].includes(command)) {
+    if (['demover', 'demote', 'rebaixar'].includes(command)) {
       await sock.groupParticipantsUpdate(from, [target], 'demote');
       return send(sock, from, `Administrador removido: ${mention(target)}`, { mentions: [target] });
     }
     const muted = new Set(group.muted);
-    if (command === 'mute') muted.add(baseJid(target)); else muted.delete(baseJid(target));
+    if (['mute', 'mutar'].includes(command)) muted.add(baseJid(target)); else muted.delete(baseJid(target));
     await updateGroup(from, { muted: [...muted] });
-    return send(sock, from, command === 'mute' ? `Usuário silenciado: ${mention(target)}` : `Silenciamento removido: ${mention(target)}`, { mentions: [target] });
+    return send(sock, from, ['mute', 'mutar'].includes(command) ? `Usuário silenciado: ${mention(target)}` : `Silenciamento removido: ${mention(target)}`, { mentions: [target] });
   }
 
   switch (command) {
@@ -1414,22 +1418,29 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       const text = admins.map(mention).join('\n');
       return send(sock, from, `*Administradores*\n${text}`, { mentions: admins });
     }
-    case 'linkgrupo': {
+    case 'linkgrupo':
+    case 'linkgp': {
       if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para obter o link.');
       const code = await sock.groupInviteCode(from);
       return send(sock, from, `Link do grupo:\nhttps://chat.whatsapp.com/${code}`);
     }
     case 'regras': return send(sock, from, group.rules ? `*Regras do grupo*\n${group.rules}` : 'As regras ainda não foram configuradas.');
     case 'tagall':
-    case 'hidetag': {
+    case 'marcar':
+    case 'mark':
+    case 'hidetag':
+    case 'totag': {
       const members = metadata.participants.map((participant) => participant.id);
-      const text = command === 'hidetag' && args.length ? args.join(' ') : members.map(mention).join(' ');
+      const hidden = ['hidetag', 'totag'].includes(command);
+      const text = hidden && args.length ? args.join(' ') : members.map(mention).join(' ');
       return send(sock, from, text, { mentions: members });
     }
     case 'antilink':
+    case 'antilinkgp':
     case 'antiflood':
-    case 'antispam': {
-      const key = { antilink: 'antiLink', antiflood: 'antiFlood', antispam: 'antiSpam' }[command];
+    case 'antispam':
+    case 'antispamcmd': {
+      const key = { antilink: 'antiLink', antilinkgp: 'antiLink', antiflood: 'antiFlood', antispam: 'antiSpam', antispamcmd: 'antiSpam' }[command];
       const value = args[0]?.toLowerCase();
       if (!['on', 'off', '1', '0'].includes(value)) return send(sock, from, `Use ${prefix}${command} on ou ${prefix}${command} off.`);
       await updateGroup(from, { [key]: ['on', '1'].includes(value) });
@@ -1447,11 +1458,32 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await updateGroup(from, { prefix: value });
       return send(sock, from, `Prefixo do grupo alterado para ${value}.`);
     }
+    case 'setname': {
+      const subject = args.join(' ').trim();
+      if (!subject) return send(sock, from, `Use ${prefix}setname nome do grupo.`);
+      if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para alterar o nome do grupo.');
+      await sock.groupUpdateSubject(from, subject);
+      return send(sock, from, 'Nome do grupo atualizado.');
+    }
+    case 'setdesc': {
+      const description = args.join(' ').trim();
+      if (!description) return send(sock, from, `Use ${prefix}setdesc descrição do grupo.`);
+      if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para alterar a descrição do grupo.');
+      await sock.groupUpdateDescription(from, description);
+      return send(sock, from, 'Descrição do grupo atualizada.');
+    }
     case 'fechar':
-    case 'abrir': {
+    case 'fechargrupo':
+    case 'closegp':
+    case 'fechargp':
+    case 'abrir':
+    case 'abrirgrupo':
+    case 'opengp':
+    case 'abrirgp': {
       if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para alterar as configurações.');
-      await sock.groupSettingUpdate(from, command === 'fechar' ? 'announcement' : 'not_announcement');
-      return send(sock, from, command === 'fechar' ? 'Grupo fechado.' : 'Grupo aberto.');
+      const closeGroup = ['fechar', 'fechargrupo', 'closegp', 'fechargp'].includes(command);
+      await sock.groupSettingUpdate(from, closeGroup ? 'announcement' : 'not_announcement');
+      return send(sock, from, closeGroup ? 'Grupo fechado.' : 'Grupo aberto.');
     }
     case 'resetgrupo': {
       const confirmed = await requireSensitiveConfirmation(
@@ -1573,27 +1605,46 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'infogrupo':
     case 'admins':
     case 'linkgrupo':
+    case 'linkgp':
     case 'regras':
     case 'tagall':
+    case 'marcar':
+    case 'mark':
     case 'hidetag':
+    case 'totag':
     case 'ban':
+    case 'banir':
     case 'kick':
+    case 'expulsar':
     case 'promover':
     case 'promote':
     case 'demover':
     case 'demote':
+    case 'rebaixar':
     case 'add':
     case 'mute':
+    case 'mutar':
     case 'desmute':
+    case 'desmutar':
     case 'antilink':
+    case 'antilinkgp':
     case 'antiflood':
     case 'antispam':
+    case 'antispamcmd':
     case 'setregras':
     case 'setprefix':
+    case 'setname':
+    case 'setdesc':
     case 'config':
     case 'configuracao':
     case 'fechar':
+    case 'fechargrupo':
+    case 'closegp':
+    case 'fechargp':
     case 'abrir':
+    case 'abrirgrupo':
+    case 'opengp':
+    case 'abrirgp':
     case 'resetgrupo':
     case 'resetinstalacao':
     case 'avisoupdate':

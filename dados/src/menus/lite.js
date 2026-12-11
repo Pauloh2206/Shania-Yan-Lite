@@ -40,12 +40,19 @@ export async function groupMenu(prefix = '/') {
     `🆔 *${prefix}idgrupo* — ID do grupo`,
     `ℹ️ *${prefix}infogrupo* — dados do grupo`,
     `👑 *${prefix}admins* — lista de administradores`,
-    `🔗 *${prefix}linkgrupo* — link de convite`,
+    `🔗 *${prefix}linkgrupo* — link de convite (alias: linkgp)`,
     `📜 *${prefix}regras* — regras configuradas`,
+    `📝 *${prefix}setregras texto* — definir regras`,
+    `🏷️ *${prefix}setname nome* — alterar nome`,
+    `📄 *${prefix}setdesc texto* — alterar descrição`,
     '',
     '*MARCAÇÕES*',
-    `📢 *${prefix}tagall* — menciona todos`,
-    `🙈 *${prefix}hidetag* — menciona sem listar`,
+    `📢 *${prefix}tagall* — menciona todos (aliases: marcar, mark)`,
+    `🙈 *${prefix}hidetag* — menciona sem listar (alias: totag)`,
+    '',
+    '*CONTROLE DO GRUPO*',
+    `🔒 *${prefix}fechar* — somente admins (aliases: fechargp, closegp)`,
+    `🔓 *${prefix}abrir* — todos podem falar (aliases: abrirgp, opengp)`,
     '',
     `📊 *${prefix}config* — configurações atuais`
   ], `_${prefix}menu_ para voltar`);
@@ -54,21 +61,21 @@ export async function groupMenu(prefix = '/') {
 export async function moderationMenu(prefix = '/') {
   return categoryMenu('🛡️', 'MODERAÇÃO', [
     '*AÇÕES SOBRE MEMBROS*',
-    `🚫 *${prefix}ban @pessoa* — remove`,
+    `🚫 *${prefix}ban @pessoa* — remove (aliases: banir, kick, expulsar)`,
     `➕ *${prefix}add número* — adiciona`,
     `⬆️ *${prefix}promover @pessoa* — promove`,
-    `⬇️ *${prefix}demover @pessoa* — remove admin`,
-    `🔇 *${prefix}mute @pessoa* — silencia`,
-    `🔊 *${prefix}desmute @pessoa* — libera`,
+    `⬇️ *${prefix}demover @pessoa* — remove admin (alias: rebaixar)`,
+    `🔇 *${prefix}mute @pessoa* — silencia (alias: mutar)`,
+    `🔊 *${prefix}desmute @pessoa* — libera (alias: desmutar)`,
     '',
     '*CONTROLE DO GRUPO*',
     `🔒 *${prefix}fechar* — somente admins`,
     `🔓 *${prefix}abrir* — todos podem falar`,
     '',
     '*PROTEÇÕES AUTOMÁTICAS*',
-    `🔗 *${prefix}antilink on/off*`,
+    `🔗 *${prefix}antilink on/off* — também aceita antilinkgp`,
     `🌊 *${prefix}antiflood on/off*`,
-    `🛑 *${prefix}antispam on/off*`
+    `🛑 *${prefix}antispam on/off* — também aceita antispamcmd`
   ], '_Responda ou mencione a pessoa para selecionar um membro._');
 }
 
