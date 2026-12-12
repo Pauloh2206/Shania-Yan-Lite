@@ -1044,17 +1044,36 @@ function formatPremiumJid(jid = '') {
   return normalized.endsWith('@s.whatsapp.net') ? normalized.replace('@s.whatsapp.net', '') : normalized;
 }
 
-async function managePremiumUser(sock, message, from, args, prefix, command, requester) {
+function premiumNameFromInput(args = [], target = '', metadata = null) {
+  const raw = args.join(' ').trim();
+  if (raw.includes('|')) return raw.split('|').slice(1).join('|').trim();
+  const phoneParts = [];
+  for (const arg of args) {
+    if (!/^[+\d().\-\s]+$/.test(arg)) break;
+    phoneParts.push(arg);
+  }
+  const typedName = args.slice(phoneParts.length).join(' ').trim();
+  if (typedName) return typedName;
+  const targetBase = baseJid(target);
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+    .filter(Boolean)
+    .map(baseJid)
+    .includes(targetBase));
+  return String(participant?.notify || participant?.name || participant?.pushName || '').trim();
+}
+
+async function managePremiumUser(sock, message, from, args, prefix, command, requester, metadata = null) {
   if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode gerenciar usuários Premium.');
   if (['listpremium', 'listprem'].includes(command)) {
     const users = await getPremiumUsers();
-    return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((jid, i) => `${i + 1}. ${formatPremiumJid(jid)}`)].join('\n') : 'ℹ️ Não há usuários Premium cadastrados.');
+    return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((entry, i) => `${i + 1}. ${entry.name || 'Sem nome'}\n   📱 ${formatPremiumJid(entry.jid)}`)].join('\n\n') : 'ℹ️ Não há usuários Premium cadastrados.');
   }
   const target = targetFromMessage(message, args);
-  if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número.`);
+  if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
   if (isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
   const removed = ['delpremium', 'delprem'].includes(command);
-  const changed = removed ? await removePremiumUser(target) : await addPremiumUser(target);
+  const name = removed ? '' : premiumNameFromInput(args, target, metadata);
+  const changed = removed ? await removePremiumUser(target) : await addPremiumUser(target, name);
   return send(sock, from, changed ? `${removed ? '✅ Usuário removido do Premium' : '✅ Usuário adicionado ao Premium'}: ${mention(target)}` : `ℹ️ Este usuário ${removed ? 'não está cadastrado como Premium' : 'já é Premium'}.`, { mentions: [target] });
 }
 
@@ -1084,7 +1103,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     return send(sock, from, '🚫 Este comando é exclusivo do dono principal.');
   }
   if (await isPremiumCommand(command) && !isOwner(sender) && !senderIsPremium) return send(sock, from, `🚫 ${mention(sender)}, o comando ${prefix}${command} é exclusivo para usuários Premium. Fale com o dono do bot.`, { mentions: [sender] });
-  if (['addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem'].includes(command)) return managePremiumUser(sock, message, from, args, prefix, command, sender);
+  if (['addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem'].includes(command)) return managePremiumUser(sock, message, from, args, prefix, command, sender, metadata);
   if (['addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem'].includes(command)) return managePremiumCommand(sock, from, args, prefix, command, sender);
   const adminOnly = new Set([
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',

@@ -148,7 +148,7 @@ export async function premiumMenu(prefix = '/', owner = false) {
     ...(commands.length ? commands.map((command) => `💎 *${prefix}${command}*`) : ['Nenhum comando Premium cadastrado.']),
     '',
     `*USUÁRIOS PREMIUM* — ${users.length}`,
-    ...(owner && users.length ? users.map((jid, index) => `${index + 1}. ${jid.replace('@s.whatsapp.net', '')}`) : []),
+    ...(owner && users.length ? users.map((entry, index) => `${index + 1}. ${entry.name || 'Sem nome'}\n│    📱 ${entry.jid.replace('@s.whatsapp.net', '')}`) : []),
     '',
     '_Usuários Premium podem executar os comandos acima._'
   ];
