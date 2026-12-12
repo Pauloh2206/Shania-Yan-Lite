@@ -9,14 +9,15 @@ import ffmpeg from 'fluent-ffmpeg';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function createStickerMetadata({ userName = 'Usuário', botName = 'Shania Yan Lite', ownerName = 'Dono' } = {}) {
+function createStickerMetadata({ userName = 'Usuário', botName = 'Shania Yan Lite', botNumber = '', ownerName = 'Dono' } = {}) {
   const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').trim();
   const user = clean(userName) || 'Usuário';
   const bot = clean(botName) || 'Shania Yan Lite';
+  const number = clean(botNumber) || 'indisponível';
   const owner = clean(ownerName) || 'Dono';
 
   return {
-    packname: 'Shania Yan Lite',
+    packname: `Número do Bot: ${number}`,
     author: `👤 Usuário: ${user}\n🤖 Bot: ${bot}\n👑 Dono: ${owner}`
   };
 }

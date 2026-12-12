@@ -51,6 +51,10 @@ const normalizeCommand = (command = '') => String(command)
   .toLowerCase();
 const baseJid = (jid = '') => jid.split(':')[0];
 const canonicalJid = (jid = '') => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
+const getBotNumber = (sock) => String(sock?.user?.id || '')
+  .split(':')[0]
+  .split('@')[0]
+  .replace(/\D/g, '') || 'indisponível';
 function getOwnerConfig() {
   try {
     const mtimeMs = fsSync.statSync(configPath).mtimeMs;
@@ -803,6 +807,7 @@ async function makeSticker(sock, message, from, prefix) {
     const stickerMetadata = createStickerMetadata({
       userName: message.pushName || 'Usuário',
       botName: config.nomebot || 'Shania Yan Lite',
+      botNumber: getBotNumber(sock),
       ownerName: config.nomedono || 'Dono'
     });
     await sendSticker(sock, from, {
@@ -891,6 +896,7 @@ async function makeAudioSticker(sock, message, from) {
     const stickerMetadata = createStickerMetadata({
       userName: message.pushName || 'Usuário',
       botName: config.nomebot || 'Shania Yan Lite',
+      botNumber: getBotNumber(sock),
       ownerName: config.nomedono || 'Dono'
     });
     const exifJson = Buffer.from(JSON.stringify({
