@@ -1044,7 +1044,24 @@ async function sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin) 
 
 function formatPremiumJid(jid = '') {
   const normalized = normalizePremiumJid(jid);
-  return normalized.endsWith('@s.whatsapp.net') ? normalized.replace('@s.whatsapp.net', '') : normalized;
+  if (normalized.endsWith('@s.whatsapp.net') || normalized.endsWith('@c.us')) {
+    return normalized.replace(/@(s\.whatsapp\.net|c\.us)$/, '');
+  }
+  return normalized.endsWith('@lid') ? 'Número não disponível (LID)' : normalized;
+}
+
+function premiumStorageJid(target, metadata = null) {
+  const targetBase = baseJid(target);
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+    .filter(Boolean)
+    .map(baseJid)
+    .includes(targetBase));
+  if (!participant) return target;
+  const phone = [participant.phoneNumber, participant.phone, participant.number, participant.id, participant.jid, participant.lid]
+    .filter(Boolean)
+    .map(normalizePremiumJid)
+    .find((jid) => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@c.us'));
+  return phone || target;
 }
 
 function premiumNameFromInput(args = [], target = '', metadata = null) {
@@ -1073,10 +1090,11 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
   }
   const target = targetFromMessage(message, args);
   if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
-  if (isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
+  const storageTarget = premiumStorageJid(target, metadata);
+  if (isOwner(storageTarget) || isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
   const removed = ['delpremium', 'delprem'].includes(command);
   const name = removed ? '' : premiumNameFromInput(args, target, metadata);
-  const changed = removed ? await removePremiumUser(target) : await addPremiumUser(target, name);
+  const changed = removed ? await removePremiumUser(storageTarget) : await addPremiumUser(storageTarget, name);
   return send(sock, from, changed ? `${removed ? '✅ Usuário removido do Premium' : '✅ Usuário adicionado ao Premium'}: ${mention(target)}` : `ℹ️ Este usuário ${removed ? 'não está cadastrado como Premium' : 'já é Premium'}.`, { mentions: [target] });
 }
 
