@@ -75,11 +75,14 @@ export async function addPremiumUser(jid, name = '', aliases = []) {
   const data = await load();
   const cleanName = String(name || '').trim().slice(0, 80);
   const cleanAliases = [...new Set(aliases.map(canonicalJid).filter((alias) => alias && alias !== normalized))];
-  const existing = data.users.find((entry) => entry.jid === normalized);
+  const existing = data.users.find((entry) => entry.jid === normalized
+    || [entry.jid, ...entry.aliases].some((item) => cleanAliases.includes(item)));
   if (existing) {
-    const mergedAliases = [...new Set([...existing.aliases, ...cleanAliases])];
+    const mergedAliases = [...new Set([...existing.aliases, existing.jid, ...cleanAliases])]
+      .filter((alias) => alias !== normalized);
     if ((!cleanName || existing.name === cleanName) && mergedAliases.length === existing.aliases.length) return false;
     if (cleanName) existing.name = cleanName;
+    existing.jid = normalized;
     existing.aliases = mergedAliases;
     await save();
     return true;
