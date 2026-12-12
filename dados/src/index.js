@@ -506,6 +506,37 @@ async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
 }
 
+async function registerWarning(sock, from, group, target, reason, issuer, botIsAdmin, automatic = false) {
+  const targetKey = baseJid(target);
+  const botJids = [sock.user?.id, sock.user?.lid, sock.user?.jid]
+    .filter(Boolean)
+    .map(baseJid);
+  if (!targetKey || botJids.includes(targetKey) || isOwner(target) || await isSubowner(target)) {
+    return { ignored: true, count: 0, removed: false };
+  }
+
+  const warnings = { ...group.warnings };
+  const current = Array.isArray(warnings[targetKey]) ? [...warnings[targetKey]] : [];
+  current.push({ reason, timestamp: Date.now(), issuer: issuer ? canonicalJid(issuer) : 'automatico' });
+
+  if (current.length >= 3) {
+    delete warnings[targetKey];
+    await updateGroup(from, { warnings });
+    if (botIsAdmin) {
+      await sock.groupParticipantsUpdate(from, [target], 'remove');
+      await send(sock, from, `${mention(target)} atingiu 3 advertências e foi removido automaticamente.`, { mentions: [target] });
+      return { ignored: false, count: 3, removed: true };
+    }
+    await send(sock, from, `${mention(target)} atingiu 3 advertências, mas não posso removê-lo porque não sou administrador.`, { mentions: [target] });
+    return { ignored: false, count: 3, removed: false };
+  }
+
+  warnings[targetKey] = current;
+  await updateGroup(from, { warnings });
+  await send(sock, from, `${mention(target)} recebeu ${automatic ? 'uma advertência automática' : 'uma advertência'} (${current.length}/3). Motivo: ${reason}`, { mentions: [target] });
+  return { ignored: false, count: current.length, removed: false };
+}
+
 async function getCachedGroupMetadata(sock, jid) {
   const now = Date.now();
   const cached = groupMetadataCache.get(jid);
@@ -1564,19 +1595,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
         return send(sock, from, 'Não posso advertir este usuário.');
       }
       const reason = args.filter(arg => !/^@/.test(arg)).join(' ').trim() || 'Motivo não informado';
-      const warnings = { ...group.warnings };
-      const current = Array.isArray(warnings[baseJid(target)]) ? [...warnings[baseJid(target)]] : [];
-      current.push({ reason, timestamp: Date.now(), issuer: canonicalJid(sender) });
-      if (current.length >= 3) {
-        if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para remover o usuário após 3 advertências.');
-        await sock.groupParticipantsUpdate(from, [target], 'remove');
-        delete warnings[baseJid(target)];
-        await updateGroup(from, { warnings });
-        return send(sock, from, `${mention(target)} recebeu 3 advertências e foi removido.`, { mentions: [target] });
-      }
-      warnings[baseJid(target)] = current;
-      await updateGroup(from, { warnings });
-      return send(sock, from, `${mention(target)} recebeu uma advertência (${current.length}/3). Motivo: ${reason}`, { mentions: [target] });
+      await registerWarning(sock, from, group, target, reason, sender, botIsAdmin);
+      return;
     }
     case 'rmadv':
     case 'removeradv': {
@@ -1974,6 +1994,7 @@ export default async function ShaniaYanLite(sock, message) {
 
   if (!senderIsAdmin && group.antiLink && /(https?:\/\/|chat\.whatsapp\.com\/)/i.test(body)) {
     if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });
+    await registerWarning(sock, from, group, sender, 'Link proibido', 'automatico', botIsAdmin, true);
     return;
   }
   if (!senderIsAdmin && group.antiFlood) {
@@ -1983,7 +2004,9 @@ export default async function ShaniaYanLite(sock, message) {
     timestamps.push(now);
     groupFloodState.set(floodKey, timestamps);
     if (timestamps.length >= 6) {
+      groupFloodState.set(floodKey, []);
       if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });
+      await registerWarning(sock, from, group, sender, 'Excesso de mensagens (flood)', 'automatico', botIsAdmin, true);
       return;
     }
   }
@@ -1994,6 +2017,7 @@ export default async function ShaniaYanLite(sock, message) {
     recentMessages.set(from, recent);
     if (previous && previous.body === body && now - previous.time < 8000) {
       if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });
+      await registerWarning(sock, from, group, sender, 'Mensagem repetida (spam)', 'automatico', botIsAdmin, true);
       return;
     }
   }

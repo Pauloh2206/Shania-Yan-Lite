@@ -84,7 +84,8 @@ export async function moderationMenu(prefix = '/') {
     '*PROTEÇÕES AUTOMÁTICAS*',
     `🔗 *${prefix}antilink on/off* — também aceita antilinkgp`,
     `🌊 *${prefix}antiflood on/off*`,
-    `🛑 *${prefix}antispam on/off* — também aceita antispamcmd`
+    `🛑 *${prefix}antispam on/off* — também aceita antispamcmd`,
+    '⚠️ Link, flood e spam contam como advertências; 3 removem o usuário.'
   ], '_Responda ou mencione a pessoa para selecionar um membro._');
 }
 
