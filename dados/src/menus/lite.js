@@ -8,7 +8,7 @@ const categoryMenu = (icon, title, lines, footer = '') => [
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite', greeting = '') {
   return [
     `🌸 *${botName.toUpperCase()}*`,
-    '╭━━━〔 👋 *SAUDAÇÃO* 〕━━━╮',
+    '╭━━━〔 👋 *BOAS-VINDAS* 〕━━━╮',
     `│ ${greeting}`,
     '╰━━━━━━━━━━━━━━━━━━━━━━╯',
     '',
