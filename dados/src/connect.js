@@ -1031,8 +1031,8 @@ Use o prefixo antes do comando. No modo sem prefixo, escreva o comando como a pr
 - \`${prefixo}menugrupo\` — gerenciamento de grupos.
 - \`${prefixo}moderacao\` — moderação.
 - \`${prefixo}menufig\` — figurinhas.
-- \`${prefixo}menuutilidade\` — ping e play.
-- \`${prefixo}menuseguranca\` — autorização de subdono.
+        - \`${prefixo}menuutilidade\` — ping e play.
+        - \`${prefixo}menupremium\` — comandos e usuários Premium.
 - \`${prefixo}configgrupo\` — configurações do grupo.
 
 ## Grupo
@@ -1068,13 +1068,13 @@ Esses comandos exigem permissão de administrador. Algumas ações também exige
 - \`${prefixo}avisoupdateglobal on/off\` — aviso global; somente o dono.
 - \`${prefixo}prefixo símbolo\` — altera o prefixo global; somente o dono.
 
-## Segurança
+    ## Premium
 
-- \`${prefixo}autorizarsub\` — inicia autorização de subdono.
-- \`${prefixo}removersub\` — remove o próprio acesso de subdono.
-- \`${prefixo}alterarsenha\` — altera o código mestre; somente o dono, no privado.
+    - \`${prefixo}menupremium\` — exibe dinamicamente os comandos Premium.
+    - \`${prefixo}addpremium @pessoa\`, \`${prefixo}delpremium @pessoa\` e \`${prefixo}listpremium\` — somente o dono.
+    - \`${prefixo}addpremiumcmd comando\`, \`${prefixo}delpremiumcmd comando\` e \`${prefixo}listpremiumcmd\` — somente o dono.
 
-O código mestre é enviado somente no privado. Solicitações expiram em 2 minutos. O bot mantém as confirmações e proteções de segurança configuradas.
+    Usuários não cadastrados recebem uma mensagem informando que o comando é exclusivo para Premium.
 `;
 }
 

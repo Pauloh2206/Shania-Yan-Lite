@@ -9,22 +9,9 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, donoMenu, subownerMenu, configMenu, utilityMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, donoMenu, premiumMenu, configMenu, utilityMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
-import {
-  addSubowner,
-  consumeOneTimeSubownerKey,
-  getSubownerConfig,
-  getSubowners,
-  generateOneTimeSubownerKey,
-  isSubowner,
-  isValidMasterCode,
-  markOwnerNoticeSent,
-  matchesMasterCode,
-  removeSubowner,
-  setMasterCode
-} from './utils/subownerStore.js';
-import { getCommandPermission, setCommandPermission } from './utils/commandPermissionStore.js';
+import { addPremiumCommand, addPremiumUser, getPremiumCommands, getPremiumUsers, isPremiumCommand, isPremiumUser, normalizePremiumCommand, normalizePremiumJid, removePremiumCommand, removePremiumUser } from './utils/premiumStore.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
@@ -36,8 +23,6 @@ try {
 const recentMessages = new Map();
 const pendingConfirmations = new Map();
 const commandActivity = new Map();
-const pendingSubownerRequests = new Map();
-const SUBOWNER_REQUEST_TTL = 2 * 60 * 1000;
 const OWNER_NOTICE_COOLDOWN = 10 * 60 * 1000;
 let updateProcess = null;
 let updateStarting = false;
@@ -68,9 +53,7 @@ function getOwnerConfig() {
 }
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
-  'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
-  'alterarsenha', 'alterarcodigosub', 'gerarchavesub', 'ajudachavesub', 'tutorialsub',
-  'menudono', 'menusubdono', 'menusub',
+  'menudono', 'menupremium', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -89,13 +72,12 @@ const KNOWN_COMMANDS = new Set([
   'setregras', 'setprefix', 'setname', 'setdesc', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'parcerias', 'partnerships', 'div', 'divulgar', 'setdiv',
   'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
-  'resetinstalacao', 'permissao', 'permissoes'
+  'resetinstalacao'
 ]);
 
 const OWNER_ONLY_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'fotomenu', 'bannermenu', 'setbannermenu',
-  'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos', 'gerarchavesub',
-  'alterarsenha', 'alterarcodigosub', 'resetinstalacao', 'permissao', 'permissoes',
+  'resetinstalacao', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'limpardb', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot'
 ]);
@@ -127,330 +109,6 @@ function ownerPrivateJid() {
   const ownerConfig = getOwnerConfig();
   const number = String(ownerConfig.numerodono || '').replace(/\D/g, '');
   return /^\d{10,15}$/.test(number) ? `${number}@s.whatsapp.net` : '';
-}
-
-function pendingRequestFor(jids, action) {
-  const candidates = new Set(jids.map(canonicalJid));
-  for (const [key, request] of pendingSubownerRequests) {
-    if (request.expiresAt <= Date.now()) {
-      clearTimeout(request.timer);
-      pendingSubownerRequests.delete(key);
-      continue;
-    }
-    if (request.action === action
-      && (request.jids.some((jid) => candidates.has(jid))
-        || (['setup', 'change-current', 'change-new'].includes(action) && jids.some((jid) => isOwner(jid))))) {
-      return { key, request };
-    }
-  }
-  return null;
-}
-
-function createPendingSubownerRequest(jids, action, extra = {}) {
-  const normalized = [...new Set(jids.map(canonicalJid).filter(Boolean))];
-  const key = `${action}:${normalized.sort().join('|')}`;
-  const previous = pendingSubownerRequests.get(key);
-  if (previous?.timer) clearTimeout(previous.timer);
-  const request = {
-    ...extra,
-    action,
-    jids: normalized,
-    expiresAt: Date.now() + SUBOWNER_REQUEST_TTL,
-    attempts: 0
-  };
-  request.timer = setTimeout(() => pendingSubownerRequests.delete(key), SUBOWNER_REQUEST_TTL);
-  request.timer.unref?.();
-  pendingSubownerRequests.set(key, request);
-  return request;
-}
-
-function clearPendingSubownerRequest(key) {
-  const request = pendingSubownerRequests.get(key);
-  if (request?.timer) clearTimeout(request.timer);
-  pendingSubownerRequests.delete(key);
-}
-
-async function notifyOwnerCodeSetupNeeded(sock) {
-  const ownerJid = ownerPrivateJid();
-  if (!ownerJid) return false;
-  const subownerConfig = await getSubownerConfig();
-  if (Number(subownerConfig.ownerNoticeAt || 0) + OWNER_NOTICE_COOLDOWN > Date.now()) return true;
-  await send(sock, ownerJid, [
-    '🔐 *CÓDIGO DE AUTORIZAÇÃO NÃO CONFIGURADO*',
-    '',
-    'Alguém solicitou autorização de subdono, mas ainda não existe um código mestre.',
-    '',
-    'Configure-o enviando */autorizarsub* no seu privado.',
-    '',
-    'O código deve conter exatamente quatro palavras, como:',
-    '*PALAVRA AZUL JANELA COBRE*',
-    '',
-    'A configuração expira em 2 minutos e o código não deve ser compartilhado.'
-  ].join('\n'));
-  await markOwnerNoticeSent();
-  return true;
-}
-
-async function startSubownerRequest(sock, message, from, sender, action) {
-  const senderJids = messageJids(message, sender || from);
-  const subownerConfig = await getSubownerConfig();
-  const isGroup = from.endsWith('@g.us');
-  const owner = isOwner(sender || from);
-
-  if (!subownerConfig.masterCodeHash) {
-    if (owner) {
-      const ownerJids = [...new Set([...senderJids, ownerPrivateJid()].filter(Boolean))];
-      createPendingSubownerRequest(ownerJids, 'setup');
-      const text = [
-        '🔐 *CONFIGURAÇÃO DO CÓDIGO MESTRE*',
-        '',
-        'Ainda não existe um código de autorização.',
-        'Envie agora, no privado deste bot, uma frase com quatro palavras.',
-        '',
-        'Exemplo: *PALAVRA AZUL JANELA COBRE*',
-        '',
-        '⏳ Você tem 2 minutos para concluir.',
-        'Esse código será usado para autorizar e revogar subdonos.'
-      ].join('\n');
-      return send(sock, isGroup ? ownerPrivateJid() || from : from, text);
-    }
-    await notifyOwnerCodeSetupNeeded(sock);
-    return send(sock, from, isGroup
-      ? '🔐 O código mestre ainda não foi configurado. O dono principal foi avisado para concluir a configuração no privado.'
-      : '🔐 O código mestre ainda não foi configurado. Somente o dono principal pode criar essa configuração.');
-  }
-
-  const pending = createPendingSubownerRequest(senderJids, action);
-  const actionLabel = action === 'revoke' ? 'revogar seu próprio acesso de subdono' : 'ativar seu acesso de subdono';
-  const groupText = [
-    `🔐 *SOLICITAÇÃO DE ${action === 'revoke' ? 'REVOGAÇÃO' : 'AUTORIZAÇÃO'} INICIADA*`,
-    '',
-    `Para ${actionLabel}, continue no privado deste bot.`,
-    `⏳ Você tem ${Math.round((pending.expiresAt - Date.now()) / 60000)} minutos para concluir.`
-  ].join('\n');
-  if (!isGroup) return send(sock, from, groupText);
-
-  const privateJid = canonicalJid(sender || message?.key?.participantAlt || message?.key?.participant || '');
-  const privateText = [
-    `🔐 *SOLICITAÇÃO DE ${action === 'revoke' ? 'REVOGAÇÃO' : 'AUTORIZAÇÃO'}*`,
-    '',
-    'Envie agora o código mestre nesta conversa.',
-    `⏳ Prazo: ${Math.round((pending.expiresAt - Date.now()) / 60000)} minutos.`
-  ].join('\n');
-
-  const results = await Promise.allSettled([
-    send(sock, from, groupText),
-    privateJid && !privateJid.endsWith('@g.us')
-      ? send(sock, privateJid, privateText)
-      : Promise.resolve()
-  ]);
-  const groupResult = results[0];
-  if (groupResult.status === 'rejected') throw groupResult.reason;
-  return groupResult.value;
-}
-
-async function startMasterCodeChange(sock, message, from) {
-  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode alterar o código mestre.');
-  const subownerConfig = await getSubownerConfig();
-  if (!subownerConfig.masterCodeHash) return startSubownerRequest(sock, message, from, from, 'setup');
-  createPendingSubownerRequest(messageJids(message, from), 'change-current');
-  return send(sock, from, [
-    '🔐 *ALTERAÇÃO DO CÓDIGO MESTRE*',
-    '',
-    'Envie o código mestre atual nesta conversa privada.',
-    'Depois da validação, será solicitado o novo código.',
-    '',
-    '⏳ A solicitação expira em 2 minutos.'
-  ].join('\n'));
-}
-
-function formatSubownerJid(jid = '') {
-  const normalized = canonicalJid(jid);
-  return normalized.endsWith('@s.whatsapp.net')
-    ? normalized.replace('@s.whatsapp.net', '')
-    : normalized;
-}
-
-async function listSubowners(sock, from, requester = from) {
-  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode listar os subdonos.');
-  const { subowners } = await getSubowners();
-  if (!subowners.length) return send(sock, from, 'ℹ️ Não há subdonos autorizados.');
-  const lines = subowners.map((entry, index) => `${index + 1}. ${formatSubownerJid(entry.jid)}`);
-  return send(sock, from, [
-    '👥 *SUBDONOS AUTORIZADOS*',
-    '',
-    ...lines,
-    '',
-    'Para remover: /remsubdono número'
-  ].join('\n'));
-}
-
-async function addSubownerDirectly(sock, message, from, args, prefix, requester = from) {
-  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode adicionar subdonos.');
-  const target = targetFromMessage(message, args);
-  if (!target) return send(sock, from, `Use ${prefix}addsubdono @pessoa, respondendo à mensagem dela ou informando o número.`);
-  if (isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
-  if (await isSubowner(target)) return send(sock, from, 'ℹ️ Este usuário já é subdono.');
-  const added = await addSubowner(target);
-  return send(sock, from, added
-    ? `✅ ${mention(target)} foi adicionado como subdono.`
-    : '⚠️ Não foi possível adicionar este usuário como subdono.', { mentions: [target] });
-}
-
-async function removeSubownerByIndex(sock, from, args, prefix, requester = from) {
-  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode remover subdonos.');
-  const index = Number(args[0]);
-  if (!Number.isInteger(index) || index < 1) return send(sock, from, `Use ${prefix}remsubdono número. Exemplo: ${prefix}remsubdono 1`);
-  const { subowners } = await getSubowners();
-  const selected = subowners[index - 1];
-  if (!selected) return send(sock, from, '⚠️ Não existe subdono nessa numeração.');
-  const removed = await removeSubowner(selected.jid);
-  return send(sock, from, removed
-    ? `✅ Subdono número ${index} removido: ${formatSubownerJid(selected.jid)}.`
-    : '⚠️ Não foi possível remover o subdono.');
-}
-
-async function generateSubownerKey(sock, from) {
-  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode gerar chaves de subdono.');
-  const renderKeyProgress = (dots) => `🔑 *GERANDO CHAVE DE USO ÚNICO*\n\n⏳ Aguarde${'.'.repeat(dots)}`;
-  const progressMessage = await send(sock, from, renderKeyProgress(1));
-  let frame = 0;
-  let editing = false;
-  const progressTimer = setInterval(async () => {
-    if (editing || !progressMessage?.key) return;
-    editing = true;
-    frame = (frame + 1) % 4;
-    try {
-      await sock.sendMessage(from, {
-        text: renderKeyProgress(frame + 1),
-        edit: progressMessage.key
-      });
-    } catch {}
-    editing = false;
-  }, 350);
-  progressTimer.unref?.();
-  const { code } = await generateOneTimeSubownerKey();
-  await new Promise((resolve) => setTimeout(resolve, 5000));
-  clearInterval(progressTimer);
-  try {
-    return await sock.sendMessage(from, { text: code, edit: progressMessage?.key });
-  } catch {
-    return send(sock, from, `🔑 Chave de uso único: ${code}`);
-  }
-}
-
-function subownerKeyHelp(prefix = '/') {
-  return [
-    '🔐 *TUTORIAL RÁPIDO — CHAVE DE SUBDONO*',
-    '',
-    `1. A pessoa envia *${prefix}autorizarsub* no grupo ou no privado.`,
-    '2. O bot orienta a continuação no privado.',
-    `3. O dono usa *${prefix}gerarchavesub* no próprio privado.`,
-    '4. A mensagem carrega e depois mostra somente a chave.',
-    '5. O dono copia a chave e envia para a pessoa autorizada.',
-    '6. A pessoa cola a chave no privado do bot.',
-    '',
-    '⏳ A chave vale por 10 minutos.',
-    '🎟️ Depois do primeiro uso, ela não pode ser reutilizada.',
-    '⚠️ Durante alguns minutos, uma nova tentativa informa que a chave já foi utilizada.',
-    '🧹 Depois da limpeza automática, a mesma chave retorna apenas como inválida.',
-    '',
-    'O código mestre de quatro palavras continua disponível como alternativa.',
-    '',
-    `Use *${prefix}menudono* para ver os comandos relacionados.`
-  ].join('\n');
-}
-
-async function handleSubownerCodeMessage(sock, message, from, body) {
-  if (from.endsWith('@g.us')) return false;
-  const jids = messageJids(message, from);
-  const actions = ['setup', 'auth', 'revoke', 'change-current', 'change-new'];
-  const found = actions.map((action) => pendingRequestFor(jids, action)).find(Boolean);
-  if (!found) return false;
-  const { key, request } = found;
-  if (isForwardedMessage(message)) {
-    clearPendingSubownerRequest(key);
-    await send(sock, from, '🚫 O código não pode ser enviado em mensagem encaminhada. Inicie uma nova solicitação.');
-    return true;
-  }
-  if (request.expiresAt <= Date.now()) {
-    clearPendingSubownerRequest(key);
-    await send(sock, from, '⏰ A solicitação expirou. Inicie novamente o processo.');
-    return true;
-  }
-
-  if (request.action === 'setup') {
-    if (!isOwner(from)) {
-      clearPendingSubownerRequest(key);
-      await send(sock, from, '🚫 Somente o dono principal pode configurar o código mestre.');
-      return true;
-    }
-    if (!isValidMasterCode(body)) {
-      await send(sock, from, '⚠️ Código inválido. Envie exatamente quatro palavras usando somente letras.');
-      return true;
-    }
-    await setMasterCode(body);
-    clearPendingSubownerRequest(key);
-    await send(sock, from, '✅ *CÓDIGO MESTRE CONFIGURADO*\n\nO sistema de autorização e revogação de subdonos está pronto.');
-    return true;
-  }
-
-  const subownerConfig = await getSubownerConfig();
-  if (request.action === 'change-new') {
-    if (!isValidMasterCode(body)) {
-      await send(sock, from, '⚠️ O novo código deve ter exatamente quatro palavras usando somente letras.');
-      return true;
-    }
-    await setMasterCode(body);
-    clearPendingSubownerRequest(key);
-    await send(sock, from, '✅ *CÓDIGO MESTRE ALTERADO*\n\nO código anterior deixou de funcionar.');
-    return true;
-  }
-
-  let oneTimeKeyStatus = 'invalid';
-  if (request.action === 'auth') oneTimeKeyStatus = await consumeOneTimeSubownerKey(body);
-  if (oneTimeKeyStatus === 'used') {
-    await send(sock, from, '⚠️ Esta chave de uso único já foi utilizada.');
-    return true;
-  }
-  const validAuthorization = oneTimeKeyStatus === 'valid'
-    || matchesMasterCode(body, subownerConfig.masterCodeHash);
-  if (!validAuthorization) {
-    request.attempts += 1;
-    if (request.attempts >= 3) {
-      clearPendingSubownerRequest(key);
-      await send(sock, from, '🚫 Código incorreto. A solicitação foi cancelada após três tentativas.');
-    } else {
-      await send(sock, from, `⚠️ Código incorreto. Tentativas restantes: ${3 - request.attempts}.`);
-    }
-    return true;
-  }
-
-  if (request.action === 'change-current') {
-    request.action = 'change-new';
-    request.attempts = 0;
-    await send(sock, from, '✅ Código atual confirmado.\n\nEnvie agora o novo código com quatro palavras.');
-    return true;
-  }
-  if (request.action === 'auth') {
-    if (isOwner(from)) {
-      clearPendingSubownerRequest(key);
-      await send(sock, from, 'ℹ️ Você é o dono principal e já possui acesso total. Não é necessário ser cadastrado como subdono.');
-      return true;
-    }
-    const added = await addSubowner(canonicalJid(from));
-    clearPendingSubownerRequest(key);
-    await send(sock, from, added
-      ? '✅ *ACESSO DE SUBDONO ATIVADO*\n\nEste número foi autorizado como subdono.'
-      : '✅ Este número já está autorizado como subdono.');
-    return true;
-  }
-  const removed = await removeSubowner(canonicalJid(from));
-  clearPendingSubownerRequest(key);
-  await send(sock, from, removed
-    ? '✅ O acesso de subdono deste número foi removido.'
-    : 'ℹ️ Este número não possui acesso de subdono.');
-  return true;
 }
 
 const mention = (jid = '') => `@${jid.split('@')[0].split(':')[0]}`;
@@ -535,7 +193,7 @@ async function registerWarning(sock, from, group, target, reason, issuer, botIsA
   const botJids = [sock.user?.id, sock.user?.lid, sock.user?.jid]
     .filter(Boolean)
     .map(baseJid);
-  if (!targetKey || botJids.includes(targetKey) || isOwner(target) || await isSubowner(target)) {
+  if (!targetKey || botJids.includes(targetKey) || isOwner(target)) {
     return { ignored: true, count: 0, removed: false };
   }
 
@@ -686,39 +344,6 @@ async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
   return send(sock, from, enabled
     ? '╭━━━⊱ 🔔 *AVISOS GLOBAIS ATIVADOS* ⊰━━━╮\n│ A instalação voltará a receber\n│ avisos de novas atualizações.\n╰━━━━━━━━━━━━━━━━━━━━╯'
     : '╭━━━⊱ 🔕 *AVISOS GLOBAIS DESATIVADOS* ⊰━━━╮\n│ Nenhum grupo ou conversa receberá\n│ avisos automáticos de atualização.\n│\n│ Para reativar: /avisoupdateglobal on\n╰━━━━━━━━━━━━━━━━━━━━╯');
-}
-
-async function setCommandPermissionMode(sock, message, from, args, prefix) {
-  if (from.endsWith('@g.us')) {
-    return send(sock, from, `🔐 Por segurança, use ${prefix}permissao no privado do dono principal.`);
-  }
-  if (!isOwner(message.key?.participant || from)) {
-    return send(sock, from, '🚫 Apenas o dono principal pode alterar a permissão dos comandos.');
-  }
-
-  const command = normalizeCommand(args[0] || '');
-  const requestedMode = normalizeCommand(args[1] || '');
-  const supported = [...KNOWN_COMMANDS].filter(item => !['permissao', 'permissoes'].includes(item));
-  if (OWNER_ONLY_COMMANDS.has(command)) {
-    return send(sock, from, `🚫 O comando ${prefix}${command} é exclusivo do dono principal e não pode ser delegado a subdonos.`);
-  }
-  if (!KNOWN_COMMANDS.has(command) || ['permissao', 'permissoes'].includes(command)
-    || !['on', 'off', 'todos', 'publico', 'restrito', 'dono'].includes(requestedMode)) {
-    return send(sock, from, [
-      '⚙️ *PERMISSÃO DE COMANDO*',
-      '',
-      `Comandos configuráveis: ${supported.map(item => `*${item}*`).join(', ')}.`,
-      '',
-      `Liberar para todos: *${prefix}permissao comando on*`,
-      `Restringir ao dono/subdonos: *${prefix}permissao comando off*`
-    ].join('\n'));
-  }
-
-  const mode = ['on', 'todos', 'publico'].includes(requestedMode) ? 'public' : 'restricted';
-  await setCommandPermission(command, mode);
-  return send(sock, from, mode === 'public'
-    ? `✅ O comando *${prefix}${command}* agora pode ser usado por todos.`
-    : `🔒 O comando *${prefix}${command}* voltou a ser exclusivo do dono e dos subdonos.`);
 }
 
 async function applySCSBeforeRestart() {
@@ -1317,7 +942,7 @@ async function resetInstallation(sock, message, from, args, prefix) {
     message.key?.participant || from,
     'resetinstalacao',
     confirmationArgs,
-    'As configurações privadas, configurações dos grupos, subdonos, código mestre e avisos serão restaurados. O QR Code, a autenticação, a identidade do dono, as mídias e o histórico de versão serão preservados.',
+    'As configurações privadas, configurações dos grupos e avisos serão restaurados. O QR Code, a autenticação, a identidade do dono, as mídias e o histórico de versão serão preservados.',
     prefix
   );
   if (!confirmed) return;
@@ -1337,7 +962,7 @@ async function resetInstallation(sock, message, from, args, prefix) {
 
     await fs.mkdir(databaseDir, { recursive: true });
     await fs.writeFile(groupStorePath, '{}\n', 'utf8');
-    for (const file of ['subowner-config.json', 'subowners.json', 'command-permissions.json', 'relatorio.txt', 'relatorio.md']) {
+    for (const file of ['subowner-config.json', 'subowners.json', 'command-permissions.json', 'premium.json', 'relatorio.txt', 'relatorio.md']) {
       await fs.rm(path.join(databaseDir, file), { force: true });
     }
 
@@ -1396,54 +1021,54 @@ async function sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin) 
   ].join('\n'));
 }
 
+
+function formatPremiumJid(jid = '') {
+  const normalized = normalizePremiumJid(jid);
+  return normalized.endsWith('@s.whatsapp.net') ? normalized.replace('@s.whatsapp.net', '') : normalized;
+}
+
+async function managePremiumUser(sock, message, from, args, prefix, command, requester) {
+  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode gerenciar usuários Premium.');
+  if (['listpremium', 'listprem'].includes(command)) {
+    const users = await getPremiumUsers();
+    return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((jid, i) => `${i + 1}. ${formatPremiumJid(jid)}`)].join('\n') : 'ℹ️ Não há usuários Premium cadastrados.');
+  }
+  const target = targetFromMessage(message, args);
+  if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número.`);
+  if (isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
+  const removed = ['delpremium', 'delprem'].includes(command);
+  const changed = removed ? await removePremiumUser(target) : await addPremiumUser(target);
+  return send(sock, from, changed ? `${removed ? '✅ Usuário removido do Premium' : '✅ Usuário adicionado ao Premium'}: ${mention(target)}` : `ℹ️ Este usuário ${removed ? 'não está cadastrado como Premium' : 'já é Premium'}.`, { mentions: [target] });
+}
+
+async function managePremiumCommand(sock, from, args, prefix, command, requester) {
+  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode gerenciar comandos Premium.');
+  if (['listpremiumcmd', 'listcmdprem'].includes(command)) {
+    const commands = await getPremiumCommands();
+    return send(sock, from, ['💎 *COMANDOS PREMIUM*', '', ...commands.map((item) => `${prefix}${item}`)].join('\n'));
+  }
+  const target = normalizePremiumCommand(args[0] || '');
+  if (!target || !/^[a-z0-9][a-z0-9_-]*$/.test(target) || !KNOWN_COMMANDS.has(target)) return send(sock, from, `Informe um comando compatível. Exemplo: ${prefix}${command} play`);
+  if (OWNER_ONLY_COMMANDS.has(target)) return send(sock, from, '🚫 Comandos exclusivos do dono não podem ser marcados como Premium.');
+  const removed = ['delpremiumcmd', 'delcmdprem'].includes(command);
+  const changed = removed ? await removePremiumCommand(target) : await addPremiumCommand(target);
+  return send(sock, from, changed ? `✅ ${prefix}${target} ${removed ? 'removido da' : 'adicionado à'} categoria Premium.` : `ℹ️ ${prefix}${target} ${removed ? 'não está na' : 'já está na'} categoria Premium.`);
+}
+
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
   const admins = adminList(metadata);
-  const senderIsSubowner = await isSubowner(messageJids(message, sender));
+  const senderIsPremium = await isPremiumUser(messageJids(message, sender));
   const senderIsModerator = group.moderators.includes(baseJid(sender));
-  const senderIsAdmin = isOwner(sender) || senderIsSubowner || senderIsModerator
+  const senderIsAdmin = isOwner(sender) || senderIsModerator
     || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
   if (OWNER_ONLY_COMMANDS.has(command) && !isOwner(sender)) {
     return send(sock, from, '🚫 Este comando é exclusivo do dono principal.');
   }
-  if (await getCommandPermission(command) === 'restricted'
-    && !isOwner(sender) && !senderIsSubowner) {
-    return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
-  }
-  if (['permissao', 'permissoes'].includes(command)) {
-    return setCommandPermissionMode(sock, message, from, args, prefix);
-  }
-  if (command === 'addsubdono') {
-    return addSubownerDirectly(sock, message, from, args, prefix, sender);
-  }
-  if (command === 'remsubdono') {
-    return removeSubownerByIndex(sock, from, args, prefix, sender);
-  }
-  if (['listsubdonos', 'listarsubdonos'].includes(command)) {
-    return listSubowners(sock, from, sender);
-  }
-  if (command === 'gerarchavesub') {
-    return send(sock, from, '🔐 Por segurança, gere a chave no privado do dono principal.');
-  }
-  if (['ajudachavesub', 'tutorialsub'].includes(command)) {
-    return send(sock, from, subownerKeyHelp(prefix));
-  }
-  if (['autorizarsub', 'autorizar-sub'].includes(command)) {
-    return startSubownerRequest(sock, message, from, sender, 'auth');
-  }
-  if (['removersub', 'remover-sub'].includes(command)) {
-    return startSubownerRequest(sock, message, from, sender, 'revoke');
-  }
-  if (['alterarsenha', 'alterarcodigosub'].includes(command)) {
-    return send(sock, from, '🔐 A alteração do código mestre deve ser concluída no privado do dono principal.');
-  }
-  if (command === 'resetinstalacao') {
-    return send(sock, from, '⚠️ O reset da instalação só pode ser iniciado no privado do dono principal.');
-  }
-  if (command === 'menudono' && !isOwner(sender)) {
-    return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
-  }
+  if (await isPremiumCommand(command) && !isOwner(sender) && !senderIsPremium) return send(sock, from, `🚫 ${mention(sender)}, o comando ${prefix}${command} é exclusivo para usuários Premium. Fale com o dono do bot.`, { mentions: [sender] });
+  if (['addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem'].includes(command)) return managePremiumUser(sock, message, from, args, prefix, command, sender);
+  if (['addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem'].includes(command)) return managePremiumCommand(sock, from, args, prefix, command, sender);
   const adminOnly = new Set([
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
     'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
@@ -1467,7 +1092,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     const target = targetFromMessage(message, args);
     if (!target) return send(sock, from, `Responda ou mencione alguém. Exemplo: ${prefix}${command} @pessoa`);
     if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para executar esta ação.');
-    if (baseJid(target) === baseJid(botId) || isOwner(target) || await isSubowner(target)) return send(sock, from, 'Não posso executar essa ação contra esse usuário.');
+    if (baseJid(target) === baseJid(botId) || isOwner(target)) return send(sock, from, 'Não posso executar essa ação contra esse usuário.');
     if (command === 'add') {
       await sock.groupParticipantsUpdate(from, [target], 'add');
       return send(sock, from, `Usuário adicionado: ${mention(target)}`, { mentions: [target] });
@@ -1544,10 +1169,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menufig':
     case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
     case 'menudono': return sendMenuWithMedia(sock, message, from, await donoMenu(prefix));
-    case 'menusubdono':
-    case 'menusub':
-      if (!isOwner(sender) && !senderIsSubowner) return send(sock, from, '🚫 Este menu é exclusivo do dono e dos subdonos.');
-      return sendMenuWithMedia(sock, message, from, await subownerMenu(prefix));
+    case 'menupremium': return sendMenuWithMedia(sock, message, from, await premiumMenu(prefix, isOwner(sender)));
     case 'menuutilidade': return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
@@ -1640,7 +1262,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'advertir': {
       const target = targetFromMessage(message, args);
       if (!target) return send(sock, from, `Marque ou responda a alguém. Exemplo: ${prefix}${command} @pessoa motivo`);
-      if (baseJid(target) === baseJid(botId) || isOwner(target) || await isSubowner(target)) {
+      if (baseJid(target) === baseJid(botId) || isOwner(target)) {
         return send(sock, from, 'Não posso advertir este usuário.');
       }
       const reason = args.filter(arg => !/^@/.test(arg)).join(' ').trim() || 'Motivo não informado';
@@ -1935,38 +1557,10 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
   if (OWNER_ONLY_COMMANDS.has(command) && !isOwner(from)) {
     return send(sock, from, '🚫 Este comando é exclusivo do dono principal.');
   }
-  if (await getCommandPermission(command) === 'restricted'
-    && !isOwner(from)
-    && !(await isSubowner(messageJids(message, from)))) {
-    return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
-  }
+  if (await isPremiumCommand(command) && !isOwner(from) && !(await isPremiumUser(messageJids(message, from)))) return send(sock, from, `🚫 Este comando (${prefix}${command}) é exclusivo para usuários Premium. Fale com o dono do bot.`);
+  if (['addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem'].includes(command)) return managePremiumUser(sock, message, from, args, prefix, command, from);
+  if (['addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem'].includes(command)) return managePremiumCommand(sock, from, args, prefix, command, from);
   switch (command) {
-    case 'permissao':
-    case 'permissoes':
-      return setCommandPermissionMode(sock, message, from, args, prefix);
-    case 'ajudachavesub':
-    case 'tutorialsub':
-      return send(sock, from, subownerKeyHelp(prefix));
-    case 'gerarchavesub':
-      return generateSubownerKey(sock, from);
-    case 'addsubdono':
-      return addSubownerDirectly(sock, message, from, args, prefix);
-    case 'remsubdono':
-      return removeSubownerByIndex(sock, from, args, prefix);
-    case 'listsubdonos':
-    case 'listarsubdonos':
-      return listSubowners(sock, from);
-    case 'autorizarsub':
-    case 'autorizar-sub':
-      return startSubownerRequest(sock, message, from, from, 'auth');
-    case 'removersub':
-    case 'remover-sub':
-      return startSubownerRequest(sock, message, from, from, 'revoke');
-    case 'alterarsenha':
-    case 'alterarcodigosub':
-      return startMasterCodeChange(sock, message, from);
-    case 'resetinstalacao':
-      return resetInstallation(sock, message, from, args, prefix);
     case 'limpardb': {
       if (!isOwner(from)) return send(sock, from, 'Apenas o dono pode limpar o banco de dados.');
       const participating = await sock.groupFetchAllParticipating();
@@ -2009,12 +1603,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menudono':
       if (!isOwner(from)) return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
       return sendMenuWithMedia(sock, message, from, await donoMenu(prefix), findPrivateMenuMedia());
-    case 'menusubdono':
-    case 'menusub':
-      if (!isOwner(from) && !(await isSubowner(messageJids(message, from)))) {
-        return send(sock, from, '🚫 Este menu é exclusivo do dono e dos subdonos.');
-      }
-      return sendMenuWithMedia(sock, message, from, await subownerMenu(prefix), findPrivateMenuMedia());
+    case 'menupremium':
+      return sendMenuWithMedia(sock, message, from, await premiumMenu(prefix, isOwner(from)), findPrivateMenuMedia());
     case 'menuutilidade':
       return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix), findPrivateMenuMedia());
     case 'configgrupo':
@@ -2182,7 +1772,6 @@ export default async function ShaniaYanLite(sock, message) {
   if (!body) {
     return;
   }
-  if (await handleSubownerCodeMessage(sock, message, from, body)) return;
   const defaultPrefix = config.prefixo || '/';
   if (!from?.endsWith('@g.us')) {
     const privateWithoutPrefix = config.prefixMode === 'sem' && !body.startsWith(defaultPrefix);
@@ -2211,8 +1800,7 @@ export default async function ShaniaYanLite(sock, message) {
   if (!metadata) return;
   const sender = message.key.participant || from;
   const admins = adminList(metadata);
-  const senderIsSubowner = await isSubowner(messageJids(message, sender));
-  const senderIsAdmin = isOwner(sender) || senderIsSubowner || group.moderators.includes(baseJid(sender))
+  const senderIsAdmin = isOwner(sender) || group.moderators.includes(baseJid(sender))
     || admins.some((id) => baseJid(id) === baseJid(sender));
   const botIsAdmin = admins.some((id) => baseJid(id) === baseJid(sock.user?.id || ''));
   const now = Date.now();

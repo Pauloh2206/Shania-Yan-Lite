@@ -23,8 +23,8 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `👑 *DONO*  ·  *${prefix}menudono*`,
     'Comandos exclusivos do dono',
     '',
-    `🛡️ *SUBDONO*  ·  *${prefix}menusubdono*`,
-    'Administração de grupos autorizada',
+    `💎 *PREMIUM*  ·  *${prefix}menupremium*`,
+    'Comandos e benefícios Premium',
     '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
     'Configurações, atualização e manutenção',
@@ -110,7 +110,7 @@ export async function stickerMenu(prefix = '/') {
     '*CRIAR FIGURINHAS*',
     `🎨 *${prefix}sticker* — imagem ou vídeo`,
     `✨ *${prefix}s* ou *${prefix}st* — atalhos`,
-    `🎵 *${prefix}scs* — figurinha com som (dono/subdono)`,
+    `🎵 *${prefix}scs* — figurinha com som (Premium)`,
     '',
     '*FERRAMENTAS*',
     `🖼️ *${prefix}toimg* — figurinha para imagem`,
@@ -120,28 +120,38 @@ export async function stickerMenu(prefix = '/') {
 
 export async function donoMenu(prefix = '/') {
   return categoryMenu('👑', 'DONO', [
-    '*DONO E SUBDONOS*',
-    `🔐 *${prefix}autorizarsub* — solicitar autorização de subdono`,
-    `🚪 *${prefix}removersub* — solicitar remoção do próprio acesso`,
-    `🎵 *${prefix}play música* — disponível ao dono/subdono`,
-    `🎵 *${prefix}scs* — figurinha com som`,
-    '',
-    '*SOMENTE DONO PRINCIPAL*',
-    `➕ *${prefix}addsubdono @pessoa* — adicionar subdono`,
-    `📋 *${prefix}listsubdonos* — listar com numeração`,
-    `➖ *${prefix}remsubdono número* — remover pela lista`,
-    `🔑 *${prefix}gerarchavesub* — gerar chave de uso único`,
-    `📘 *${prefix}ajudachavesub* — tutorial rápido`,
-    `⚙️ *${prefix}permissao comando on/off* — delegar comandos compatíveis`,
-    `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,
-    `🧹 *${prefix}limpardb* — remover registros obsoletos`,
+    '*MANUTENÇÃO E CONTROLE*',
+    `🧹 *${prefix}limpardb* — limpar registros obsoletos`,
     `🔄 *${prefix}atualizar* — verificar atualização`,
-    `♻️ *${prefix}resetinstalacao* — resetar sem apagar o QR Code`,
+    `♻️ *${prefix}resetinstalacao* — resetar instalação`,
     `🔔 *${prefix}avisoupdateglobal on/off* — avisos globais`,
     `🌐 *${prefix}prefixo símbolo* — prefixo global`,
     `🖼️ *${prefix}fotomenu* — alterar banner do menu`,
-    `🔁 *${prefix}reiniciar* — reiniciar o bot`
-  ], '_Subdonos podem administrar grupos. Manutenção do bot, subdonos e permissões continuam exclusivas do dono._');
+    `🔁 *${prefix}reiniciar* — reiniciar o bot`,
+    '',
+    `💎 *${prefix}menupremium* — gerenciar usuários e comandos Premium`
+  ], '_Comandos de gerenciamento Premium continuam exclusivos do dono principal._');
+}
+
+export async function premiumMenu(prefix = '/', owner = false) {
+  let commands = [];
+  let users = [];
+  try {
+    const { getPremiumCommands, getPremiumUsers } = await import('../utils/premiumStore.js');
+    commands = await getPremiumCommands();
+    users = await getPremiumUsers();
+  } catch {}
+  const lines = [
+    '*COMANDOS PREMIUM*',
+    ...(commands.length ? commands.map((command) => `💎 *${prefix}${command}*`) : ['Nenhum comando Premium cadastrado.']),
+    '',
+    `*USUÁRIOS PREMIUM* — ${users.length}`,
+    ...(owner && users.length ? users.map((jid, index) => `${index + 1}. ${jid.replace('@s.whatsapp.net', '')}`) : []),
+    '',
+    '_Usuários Premium podem executar os comandos acima._'
+  ];
+  if (owner) lines.push('', '*GERENCIAMENTO — DONO*', `➕ *${prefix}addpremium @pessoa*`, `➖ *${prefix}delpremium @pessoa*`, `📋 *${prefix}listpremium*`, `➕ *${prefix}addpremiumcmd comando*`, `➖ *${prefix}delpremiumcmd comando*`, `📋 *${prefix}listpremiumcmd*`);
+  return categoryMenu('💎', 'PREMIUM', lines, `_${prefix}menu para voltar_`);
 }
 
 export async function configMenu(prefix = '/') {
@@ -167,7 +177,8 @@ export async function configMenu(prefix = '/') {
     '*AVISOS DE ATUALIZAÇÃO*',
     `🔔 *${prefix}avisoupdate on/off* — grupo`,
     '',
-    `👑 Comandos exclusivos: ${prefix}menudono`
+    `👑 Comandos exclusivos: ${prefix}menudono`,
+    `💎 Premium: ${prefix}menupremium`
   ], '_As configurações de grupo exigem permissão de administrador._');
 }
 
@@ -175,37 +186,8 @@ export async function utilityMenu(prefix = '/') {
   return categoryMenu('🧰', 'UTILIDADES', [
     '*FERRAMENTAS RÁPIDAS*',
     `🏓 *${prefix}ping* — status do bot`,
-    `🎵 *${prefix}play música* — áudio do YouTube (dono/subdono)`,
+    `🎵 *${prefix}play música* — áudio do YouTube (Premium)`,
     '',
-    '*Play e SCS são exclusivos do dono e dos subdonos autorizados.*'
+    '*Play e SCS são comandos Premium configuráveis pelo dono.*'
   ], `_${prefix}menu para voltar_`);
-}
-
-export async function subownerMenu(prefix = '/') {
-  return categoryMenu('🛡️', 'SUBDONO', [
-    '*ADMINISTRAÇÃO DE MEMBROS*',
-    `🚫 *${prefix}ban @pessoa* — remover e bloquear`,
-    `➕ *${prefix}add número* — adicionar membro`,
-    `⬆️ *${prefix}promover @pessoa* · ⬇️ *${prefix}demover @pessoa*`,
-    `🔇 *${prefix}mute @pessoa* · 🔊 *${prefix}unmute @pessoa*`,
-    `⚠️ *${prefix}adv @pessoa motivo* · 📋 *${prefix}listadv*`,
-    `🚫 *${prefix}addblacklist @pessoa* · ✅ *${prefix}addwhitelist @pessoa*`,
-    `🛡️ *${prefix}addmod @pessoa* · 👥 *${prefix}listmods*`,
-    '',
-    '*CONFIGURAÇÃO DO GRUPO*',
-    `🔒 *${prefix}fechar* · 🔓 *${prefix}abrir* · 👮 *${prefix}onlyadm*`,
-    `📜 *${prefix}setregras texto* · ➕ *${prefix}addregra texto*`,
-    `🏷️ *${prefix}setname nome* · 📄 *${prefix}setdesc texto*`,
-    `🔣 *${prefix}setprefix símbolo* · 🔗 *${prefix}linkgrupo*`,
-    `👋 *${prefix}bemvindo on/off* · 🚪 *${prefix}saida on/off*`,
-    '',
-    '*PROTEÇÕES E DIVULGAÇÃO*',
-    `🔗 *${prefix}antilink on/off* · 🌊 *${prefix}antiflood on/off*`,
-    `🛑 *${prefix}antispam on/off* · 📄 *${prefix}antidoc on/off*`,
-    `🔘 *${prefix}antibtn on/off* · 🖼️ *${prefix}antifig on/off*`,
-    `📏 *${prefix}limitmessage número* · *${prefix}minmessage número*`,
-    `🤝 *${prefix}addparceria nome | link* · 📣 *${prefix}divulgar*`,
-    '',
-    '*Use /menudono apenas para funções exclusivas do dono principal.*'
-  ], '_O subdono pode administrar grupos, mas não gerenciar o bot, subdonos ou permissões globais._');
 }
