@@ -568,9 +568,7 @@ async function react(sock, from, message, emoji) {
 }
 
 const COMMAND_REACTIONS = new Map([
-  ['menu', '🌸'], ['menugrupo', '📂'], ['grupomenu', '📂'], ['moderacao', '🛡️'], ['menumod', '🛡️'],
-  ['menufig', '🖼️'], ['menusticker', '🖼️'], ['menupremium', '💎'], ['menudono', '👑'],
-  ['menuutilidade', '🧰'], ['configgrupo', '⚙️'], ['config', '⚙️'], ['configuracao', '⚙️'],
+  ['menu', '🌸'],
   ['qc', '🎨'], ['sticker', '🎨'], ['st', '🎨'], ['stk', '🎨'], ['s', '🎨'], ['scs', '🎵'], ['play', '🎵'],
   ['ban', '🚫'], ['banir', '🚫'], ['kick', '🚫'], ['expulsar', '🚫'], ['add', '➕'],
   ['promover', '👑'], ['promote', '👑'], ['demover', '⬇️'], ['demote', '⬇️'], ['rebaixar', '⬇️'],
