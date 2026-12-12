@@ -81,7 +81,8 @@ const KNOWN_COMMANDS = new Set([
   'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
   'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
   'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
-  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'saida', 'exitmsg', 'textsaiu',
+  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
+  'saida', 'exitmsg', 'textsaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg',
   'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
   'resetinstalacao', 'permissao', 'permissoes'
@@ -686,6 +687,37 @@ async function getMediaBuffer(media, type) {
 const MENU_MEDIA_DIR = path.join(process.cwd(), 'dados', 'midias');
 const MENU_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
 const PRIVATE_MENU_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'private-menu.mp4');
+const GROUP_EVENT_MEDIA_DIR = path.join(process.cwd(), 'dados', 'database', 'group-event-media');
+const GROUP_EVENT_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
+
+function groupEventMediaDir(groupId) {
+  return path.join(GROUP_EVENT_MEDIA_DIR, encodeURIComponent(groupId));
+}
+
+async function setGroupEventMedia(sock, message, from, eventType, prefix = '/') {
+  const quoted = unwrapQuoted(message);
+  const image = quoted.imageMessage;
+  const video = quoted.videoMessage;
+  const media = video || image;
+  if (!media) return send(sock, from, `🖼️ Responda a uma imagem, GIF ou vídeo usando ${prefix}${eventType === 'welcome' ? 'fotobv' : 'fotosaida'}.`);
+
+  const mimeType = String(media.mimetype || '').toLowerCase();
+  const extension = video ? 'mp4' : mimeType.includes('gif') ? 'gif' : mimeType.includes('png') ? 'png' : 'jpg';
+  const buffer = await getMediaBuffer(media, video ? 'video' : 'image');
+  const directory = groupEventMediaDir(from);
+  await fs.mkdir(directory, { recursive: true });
+  await Promise.all(GROUP_EVENT_MEDIA_EXTENSIONS.map(item => fs.rm(path.join(directory, `${eventType}.${item}`), { force: true })));
+  const filePath = path.join(directory, `${eventType}.${extension}`);
+  await fs.writeFile(filePath, buffer);
+  await updateGroup(from, { [`${eventType}Media`]: filePath });
+  return send(sock, from, `✅ Mídia de ${eventType === 'welcome' ? 'boas-vindas' : 'saída'} salva (${extension.toUpperCase()}).`);
+}
+
+async function removeGroupEventMedia(from, eventType) {
+  const directory = groupEventMediaDir(from);
+  await Promise.all(GROUP_EVENT_MEDIA_EXTENSIONS.map(item => fs.rm(path.join(directory, `${eventType}.${item}`), { force: true })));
+  await updateGroup(from, { [`${eventType}Media`]: '' });
+}
 
 function findMenuMedia() {
   for (const extension of MENU_MEDIA_EXTENSIONS) {
@@ -1349,7 +1381,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
     'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
     'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
-    'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'saida', 'exitmsg', 'textsaiu',
+    'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
+    'saida', 'exitmsg', 'textsaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg',
     'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
     'setregras', 'addregra', 'addrule', 'delregra', 'delrule', 'setprefix', 'setname', 'setdesc', 'prefixo',
     'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo',
@@ -1603,6 +1636,22 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       await updateGroup(from, { exitText: text });
       return send(sock, from, 'Texto de saída atualizado.');
     }
+    case 'fotobv':
+      return setGroupEventMedia(sock, message, from, 'welcome', prefix);
+    case 'delfotobv':
+    case 'rmwelcomeimg':
+      await removeGroupEventMedia(from, 'welcome');
+      return send(sock, from, '✅ Mídia de boas-vindas removida.');
+    case 'fotosaida':
+    case 'fotosaiu':
+    case 'imgsaiu':
+      return setGroupEventMedia(sock, message, from, 'exit', prefix);
+    case 'delfotosaiu':
+    case 'rmfotosaiu':
+    case 'exitimg':
+    case 'rmexitimg':
+      await removeGroupEventMedia(from, 'exit');
+      return send(sock, from, '✅ Mídia de saída removida.');
     case 'limpardb': {
       if (!isOwner(sender)) return send(sock, from, 'Apenas o dono pode limpar o banco de dados.');
       const participating = await sock.groupFetchAllParticipating();
@@ -1820,6 +1869,16 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'saida':
     case 'exitmsg':
     case 'textsaiu':
+    case 'fotobv':
+    case 'delfotobv':
+    case 'rmwelcomeimg':
+    case 'fotosaida':
+    case 'fotosaiu':
+    case 'imgsaiu':
+    case 'delfotosaiu':
+    case 'rmfotosaiu':
+    case 'exitimg':
+    case 'rmexitimg':
     case 'tagall':
     case 'marcar':
     case 'mark':

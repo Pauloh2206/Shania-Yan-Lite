@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { getGroup } from './groupStore.js';
 
 const DEFAULT_WELCOME = [
@@ -37,6 +39,23 @@ function applyTemplate(template, participants, metadata) {
     .replaceAll('#desc#', metadata.desc || 'Nenhuma');
 }
 
+async function mediaPayload(mediaPath, text, mentions) {
+  if (!mediaPath) return null;
+  try {
+    const buffer = await fs.readFile(mediaPath);
+    const extension = path.extname(mediaPath).toLowerCase();
+    if (['.mp4', '.gif'].includes(extension)) {
+      return { video: buffer, caption: text, gifPlayback: true, mimetype: 'video/mp4', mentions };
+    }
+    if (['.jpg', '.jpeg', '.png'].includes(extension)) {
+      return { image: buffer, caption: text, mimetype: extension === '.png' ? 'image/png' : 'image/jpeg', mentions };
+    }
+  } catch (error) {
+    console.warn(`[GROUP-EVENT] Mídia indisponível: ${error.message}`);
+  }
+  return null;
+}
+
 export async function handleGroupParticipantsUpdate(sock, info = {}) {
   const groupId = info.id || info.jid;
   const action = info.action;
@@ -63,5 +82,7 @@ export async function handleGroupParticipantsUpdate(sock, info = {}) {
     ? (group.welcomeText || DEFAULT_WELCOME)
     : (group.exitText || DEFAULT_EXIT);
   const text = applyTemplate(template, relevantParticipants, metadata);
-  await sock.sendMessage(groupId, { text, mentions: relevantParticipants });
+  const mediaPath = action === 'add' ? group.welcomeMedia : group.exitMedia;
+  const payload = await mediaPayload(mediaPath, text, relevantParticipants);
+  await sock.sendMessage(groupId, payload || { text, mentions: relevantParticipants });
 }
