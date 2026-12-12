@@ -23,6 +23,9 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `👑 *DONO*  ·  *${prefix}menudono*`,
     'Comandos exclusivos do dono',
     '',
+    `🛡️ *SUBDONO*  ·  *${prefix}menusubdono*`,
+    'Administração de grupos autorizada',
+    '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
     'Configurações, atualização e manutenção',
     '',
@@ -176,4 +179,33 @@ export async function utilityMenu(prefix = '/') {
     '',
     '*Play e SCS são exclusivos do dono e dos subdonos autorizados.*'
   ], `_${prefix}menu para voltar_`);
+}
+
+export async function subownerMenu(prefix = '/') {
+  return categoryMenu('🛡️', 'SUBDONO', [
+    '*ADMINISTRAÇÃO DE MEMBROS*',
+    `🚫 *${prefix}ban @pessoa* — remover e bloquear`,
+    `➕ *${prefix}add número* — adicionar membro`,
+    `⬆️ *${prefix}promover @pessoa* · ⬇️ *${prefix}demover @pessoa*`,
+    `🔇 *${prefix}mute @pessoa* · 🔊 *${prefix}unmute @pessoa*`,
+    `⚠️ *${prefix}adv @pessoa motivo* · 📋 *${prefix}listadv*`,
+    `🚫 *${prefix}addblacklist @pessoa* · ✅ *${prefix}addwhitelist @pessoa*`,
+    `🛡️ *${prefix}addmod @pessoa* · 👥 *${prefix}listmods*`,
+    '',
+    '*CONFIGURAÇÃO DO GRUPO*',
+    `🔒 *${prefix}fechar* · 🔓 *${prefix}abrir* · 👮 *${prefix}onlyadm*`,
+    `📜 *${prefix}setregras texto* · ➕ *${prefix}addregra texto*`,
+    `🏷️ *${prefix}setname nome* · 📄 *${prefix}setdesc texto*`,
+    `🔣 *${prefix}setprefix símbolo* · 🔗 *${prefix}linkgrupo*`,
+    `👋 *${prefix}bemvindo on/off* · 🚪 *${prefix}saida on/off*`,
+    '',
+    '*PROTEÇÕES E DIVULGAÇÃO*',
+    `🔗 *${prefix}antilink on/off* · 🌊 *${prefix}antiflood on/off*`,
+    `🛑 *${prefix}antispam on/off* · 📄 *${prefix}antidoc on/off*`,
+    `🔘 *${prefix}antibtn on/off* · 🖼️ *${prefix}antifig on/off*`,
+    `📏 *${prefix}limitmessage número* · *${prefix}minmessage número*`,
+    `🤝 *${prefix}addparceria nome | link* · 📣 *${prefix}divulgar*`,
+    '',
+    '*Use /menudono apenas para funções exclusivas do dono principal.*'
+  ], '_O subdono pode administrar grupos, mas não gerenciar o bot, subdonos ou permissões globais._');
 }

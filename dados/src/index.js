@@ -9,7 +9,7 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, donoMenu, configMenu, utilityMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, donoMenu, subownerMenu, configMenu, utilityMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
@@ -70,7 +70,7 @@ const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
   'alterarsenha', 'alterarcodigosub', 'gerarchavesub', 'ajudachavesub', 'tutorialsub',
-  'menudono',
+  'menudono', 'menusubdono', 'menusub',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -1544,6 +1544,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menufig':
     case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
     case 'menudono': return sendMenuWithMedia(sock, message, from, await donoMenu(prefix));
+    case 'menusubdono':
+    case 'menusub':
+      if (!isOwner(sender) && !senderIsSubowner) return send(sock, from, '🚫 Este menu é exclusivo do dono e dos subdonos.');
+      return sendMenuWithMedia(sock, message, from, await subownerMenu(prefix));
     case 'menuutilidade': return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
@@ -1721,7 +1725,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
         if (!group.moderators.length) return send(sock, from, 'Não há moderadores Lite cadastrados neste grupo.');
         return send(sock, from, `*Moderadores Lite*\n\n${group.moderators.map((jid, index) => `${index + 1}. ${mention(jid)}`).join('\n')}`, { mentions: group.moderators });
       }
-      if (!isOwner(sender) && !adminList(metadata).some(id => baseJid(id) === baseJid(sender))) {
+      if (!senderIsAdmin) {
         return send(sock, from, 'Apenas o dono ou um administrador do grupo pode gerenciar moderadores Lite.');
       }
       const target = targetFromMessage(message, args);
@@ -2005,6 +2009,12 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menudono':
       if (!isOwner(from)) return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
       return sendMenuWithMedia(sock, message, from, await donoMenu(prefix), findPrivateMenuMedia());
+    case 'menusubdono':
+    case 'menusub':
+      if (!isOwner(from) && !(await isSubowner(messageJids(message, from)))) {
+        return send(sock, from, '🚫 Este menu é exclusivo do dono e dos subdonos.');
+      }
+      return sendMenuWithMedia(sock, message, from, await subownerMenu(prefix), findPrivateMenuMedia());
     case 'menuutilidade':
       return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix), findPrivateMenuMedia());
     case 'configgrupo':
