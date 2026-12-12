@@ -9,11 +9,14 @@ const defaults = () => ({
   prefix: '/',
   prefixMode: 'com',
   rules: '',
+  rulesList: [],
   antiLink: false,
   antiFlood: false,
   antiSpam: false,
   updateNotifications: true,
+  adminOnly: false,
   muted: [],
+  warnings: {},
   flood: {}
 });
 
@@ -43,7 +46,10 @@ function merge(value = {}) {
     ...value,
     prefixMode: value.prefixMode === 'sem' ? 'sem' : 'com',
     updateNotifications: value.updateNotifications !== false,
+    rulesList: Array.isArray(value.rulesList) ? value.rulesList.filter(item => typeof item === 'string' && item.trim()) : [],
+    adminOnly: value.adminOnly === true,
     muted: Array.isArray(value.muted) ? value.muted : [],
+    warnings: value.warnings && typeof value.warnings === 'object' && !Array.isArray(value.warnings) ? value.warnings : {},
     flood: value.flood && typeof value.flood === 'object' ? value.flood : {}
   };
 }
@@ -73,6 +79,15 @@ export async function resetGroup(jid) {
   groups[jid] = defaults();
   await save();
   return groups[jid];
+}
+
+export async function removeGroupsExcept(groupIds = []) {
+  const groups = await load();
+  const keep = new Set(groupIds);
+  const removed = Object.keys(groups).filter(jid => !keep.has(jid));
+  for (const jid of removed) delete groups[jid];
+  if (removed.length) await save();
+  return removed;
 }
 
 export function replaceMention(text, jid) {

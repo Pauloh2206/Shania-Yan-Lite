@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
 import axios from 'axios';
-import { getGroup, updateGroup, resetGroup, replaceMention } from './utils/groupStore.js';
+import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
 import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configMenu, utilityMenu } from './menus/lite.js';
@@ -76,9 +76,11 @@ const KNOWN_COMMANDS = new Set([
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
   'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'menuutilidade', 'configgrupo', 'config',
   'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
-  'infogrupo', 'admins', 'linkgrupo', 'linkgp', 'regras', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
+  'infogrupo', 'admins', 'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo', 'regras', 'addregra', 'addrule', 'delregra', 'delrule',
+  'tagall', 'marcar', 'mark', 'hidetag', 'totag',
   'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
-  'mute', 'mutar', 'desmute', 'desmutar', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+  'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
+  'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
   'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
   'resetinstalacao', 'permissao', 'permissoes'
@@ -1341,9 +1343,11 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   }
   const adminOnly = new Set([
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
-    'mute', 'mutar', 'desmute', 'desmutar', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
+    'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
+    'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
     'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
-    'setregras', 'setprefix', 'setname', 'setdesc', 'prefixo',
+    'setregras', 'addregra', 'addrule', 'delregra', 'delrule', 'setprefix', 'setname', 'setdesc', 'prefixo',
+    'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo',
     'fechar', 'fechargrupo', 'closegp', 'fechargp', 'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
     'config', 'configuracao',
     'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao', 'updateavisos'
@@ -1351,7 +1355,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 
   if (adminOnly.has(command) && !senderIsAdmin) return send(sock, from, 'Somente administradores podem usar este comando.');
 
-  if (['ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add', 'mute', 'mutar', 'desmute', 'desmutar'].includes(command)) {
+  if (['ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add', 'mute', 'mutar', 'desmute', 'desmutar', 'unmute'].includes(command)) {
     const target = targetFromMessage(message, args);
     if (!target) return send(sock, from, `Responda ou mencione alguém. Exemplo: ${prefix}${command} @pessoa`);
     if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para executar esta ação.');
@@ -1460,12 +1464,110 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return send(sock, from, `*Administradores*\n${text}`, { mentions: admins });
     }
     case 'linkgrupo':
+    case 'linkgroup':
     case 'linkgp': {
       if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para obter o link.');
       const code = await sock.groupInviteCode(from);
       return send(sock, from, `Link do grupo:\nhttps://chat.whatsapp.com/${code}`);
     }
-    case 'regras': return send(sock, from, group.rules ? `*Regras do grupo*\n${group.rules}` : 'As regras ainda não foram configuradas.');
+    case 'group':
+    case 'grupo': {
+      if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para alterar as configurações.');
+      const mode = String(args[0] || '').toLowerCase();
+      if (!['abrir', 'open', 'a', 'fechar', 'close', 'f', 'c', 'o'].includes(mode)) {
+        return send(sock, from, `Use ${prefix}${command} abrir ou ${prefix}${command} fechar.`);
+      }
+      const closeGroup = ['fechar', 'close', 'f', 'c'].includes(mode);
+      await sock.groupSettingUpdate(from, closeGroup ? 'announcement' : 'not_announcement');
+      return send(sock, from, closeGroup ? 'Grupo fechado.' : 'Grupo aberto.');
+    }
+    case 'regras': {
+      const rules = group.rulesList.length ? group.rulesList : (group.rules ? [group.rules] : []);
+      return send(sock, from, rules.length
+        ? `*Regras do grupo*\n${rules.map((rule, index) => `${index + 1}. ${rule}`).join('\n')}`
+        : 'As regras ainda não foram configuradas.');
+    }
+    case 'addregra':
+    case 'addrule': {
+      const rule = args.join(' ').trim();
+      if (!rule) return send(sock, from, `Use ${prefix}${command} texto da regra.`);
+      const rules = group.rulesList.length ? [...group.rulesList] : (group.rules ? [group.rules] : []);
+      rules.push(rule);
+      await updateGroup(from, { rulesList: rules, rules: rules.join('\n') });
+      return send(sock, from, `Regra adicionada. Agora existem ${rules.length} regra(s).`);
+    }
+    case 'delregra':
+    case 'delrule': {
+      const number = Number.parseInt(args[0], 10);
+      const rules = group.rulesList.length ? [...group.rulesList] : (group.rules ? [group.rules] : []);
+      if (!Number.isInteger(number) || number < 1 || number > rules.length) {
+        return send(sock, from, `Use ${prefix}${command} número. Consulte as regras com ${prefix}regras.`);
+      }
+      const [removed] = rules.splice(number - 1, 1);
+      await updateGroup(from, { rulesList: rules, rules: rules.join('\n') });
+      return send(sock, from, `Regra removida: ${removed}`);
+    }
+    case 'onlyadm':
+    case 'soadm': {
+      const enabled = !group.adminOnly;
+      await updateGroup(from, { adminOnly: enabled });
+      return send(sock, from, enabled
+        ? 'Modo somente administradores ativado.'
+        : 'Modo somente administradores desativado.');
+    }
+    case 'clean':
+    case 'limpar': {
+      const blankLines = Array(500).fill('‎ ').join('\n');
+      return send(sock, from, `${blankLines}\n🧹 Limpeza concluída!`);
+    }
+    case 'adv':
+    case 'advertir': {
+      const target = targetFromMessage(message, args);
+      if (!target) return send(sock, from, `Marque ou responda a alguém. Exemplo: ${prefix}${command} @pessoa motivo`);
+      if (baseJid(target) === baseJid(botId) || isOwner(target) || await isSubowner(target)) {
+        return send(sock, from, 'Não posso advertir este usuário.');
+      }
+      const reason = args.filter(arg => !/^@/.test(arg)).join(' ').trim() || 'Motivo não informado';
+      const warnings = { ...group.warnings };
+      const current = Array.isArray(warnings[baseJid(target)]) ? [...warnings[baseJid(target)]] : [];
+      current.push({ reason, timestamp: Date.now(), issuer: canonicalJid(sender) });
+      if (current.length >= 3) {
+        if (!botIsAdmin) return send(sock, from, 'Preciso ser administrador para remover o usuário após 3 advertências.');
+        await sock.groupParticipantsUpdate(from, [target], 'remove');
+        delete warnings[baseJid(target)];
+        await updateGroup(from, { warnings });
+        return send(sock, from, `${mention(target)} recebeu 3 advertências e foi removido.`, { mentions: [target] });
+      }
+      warnings[baseJid(target)] = current;
+      await updateGroup(from, { warnings });
+      return send(sock, from, `${mention(target)} recebeu uma advertência (${current.length}/3). Motivo: ${reason}`, { mentions: [target] });
+    }
+    case 'rmadv':
+    case 'removeradv': {
+      const target = targetFromMessage(message, args);
+      if (!target) return send(sock, from, `Marque ou responda a alguém. Exemplo: ${prefix}${command} @pessoa`);
+      const warnings = { ...group.warnings };
+      const key = baseJid(target);
+      const current = Array.isArray(warnings[key]) ? [...warnings[key]] : [];
+      if (!current.length) return send(sock, from, 'Este usuário não possui advertências.');
+      current.pop();
+      if (current.length) warnings[key] = current; else delete warnings[key];
+      await updateGroup(from, { warnings });
+      return send(sock, from, `Uma advertência foi removida de ${mention(target)}. Restantes: ${current.length}/3.`, { mentions: [target] });
+    }
+    case 'listadv': {
+      const entries = Object.entries(group.warnings).filter(([, items]) => Array.isArray(items) && items.length);
+      if (!entries.length) return send(sock, from, 'Não há advertências ativas no grupo.');
+      const mentions = entries.map(([jid]) => jid.includes('@') ? jid : `${jid}@s.whatsapp.net`);
+      const text = entries.map(([jid, items]) => `${mention(jid)} (${items.length}/3)\n${items.map((item, index) => `  ${index + 1}. ${item.reason}`).join('\n')}`).join('\n\n');
+      return send(sock, from, `*Lista de advertências*\n\n${text}`, { mentions });
+    }
+    case 'limpardb': {
+      if (!isOwner(sender)) return send(sock, from, 'Apenas o dono pode limpar o banco de dados.');
+      const participating = await sock.groupFetchAllParticipating();
+      const removed = await removeGroupsExcept(Object.keys(participating || {}));
+      return send(sock, from, `🧹 Limpeza do banco concluída.\nRegistros removidos: ${removed.length}.`);
+    }
     case 'tagall':
     case 'marcar':
     case 'mark':
@@ -1490,7 +1592,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'setregras': {
       const text = args.join(' ').trim();
       if (!text) return send(sock, from, `Use ${prefix}setregras texto das regras.`);
-      await updateGroup(from, { rules: text });
+      await updateGroup(from, { rules: text, rulesList: [text] });
       return send(sock, from, 'Regras atualizadas.');
     }
     case 'setprefix': {
@@ -1580,6 +1682,12 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return startMasterCodeChange(sock, message, from);
     case 'resetinstalacao':
       return resetInstallation(sock, message, from, args, prefix);
+    case 'limpardb': {
+      if (!isOwner(from)) return send(sock, from, 'Apenas o dono pode limpar o banco de dados.');
+      const participating = await sock.groupFetchAllParticipating();
+      const removed = await removeGroupsExcept(Object.keys(participating || {}));
+      return send(sock, from, `🧹 Limpeza do banco concluída.\nRegistros removidos: ${removed.length}.`);
+    }
     case 'reiniciar':
     case 'restart':
     case 'reboot':
@@ -1650,8 +1758,15 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'infogrupo':
     case 'admins':
     case 'linkgrupo':
+    case 'linkgroup':
     case 'linkgp':
+    case 'group':
+    case 'grupo':
     case 'regras':
+    case 'addregra':
+    case 'addrule':
+    case 'delregra':
+    case 'delrule':
     case 'tagall':
     case 'marcar':
     case 'mark':
@@ -1671,6 +1786,16 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'mutar':
     case 'desmute':
     case 'desmutar':
+    case 'unmute':
+    case 'onlyadm':
+    case 'soadm':
+    case 'clean':
+    case 'limpar':
+    case 'adv':
+    case 'advertir':
+    case 'listadv':
+    case 'rmadv':
+    case 'removeradv':
     case 'antilink':
     case 'antilinkgp':
     case 'antiflood':
@@ -1780,6 +1905,7 @@ export default async function ShaniaYanLite(sock, message) {
   const command = normalizeCommand(parts.shift() || '');
   if (!command) return;
   if (groupWithoutPrefix && !KNOWN_COMMANDS.has(command)) return;
+  if (group.adminOnly && !senderIsAdmin) return;
   if (isForwardedMessage(message) && isOwner(sender)) {
     await send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
     return;
