@@ -110,6 +110,7 @@ export async function stickerMenu(prefix = '/') {
     '*CRIAR FIGURINHAS*',
     `🎨 *${prefix}sticker* — imagem ou vídeo`,
     `✨ *${prefix}s* ou *${prefix}st* — atalhos`,
+    `💬 *${prefix}qc texto* — figurinha de citação (ou responda uma mensagem)`,
     `🎵 *${prefix}scs* — figurinha com som (Premium)`,
     '',
     '*FERRAMENTAS*',

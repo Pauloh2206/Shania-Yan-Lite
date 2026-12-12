@@ -67,7 +67,7 @@ const KNOWN_COMMANDS = new Set([
   'addwhitelist', 'wladd', 'wl.add', 'wllist', 'wl.lista', 'wlremove', 'wl.remove', 'listawhitelist', 'removewhitelist',
   'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
   'antibtn', 'antibotao', 'antidoc', 'antifig', 'antiloc', 'antistatus', 'limitmessage', 'dellimitmessage', 'minmessage',
-  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
+  'qc', 'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
   'saida', 'exitmsg', 'textsaiu', 'legendasaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg', 'configsaida',
   'setregras', 'setprefix', 'setname', 'setdesc', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'parcerias', 'partnerships', 'div', 'divulgar', 'setdiv',
   'fechar', 'fechargrupo', 'closegp', 'fechargp',
@@ -594,6 +594,78 @@ async function makeSticker(sock, message, from, prefix) {
     await react(sock, from, message, '❌');
     throw error;
   }
+}
+
+async function makeQc(sock, message, metadata, from, args) {
+  const currentContent = unwrapMessage(message?.message || {});
+  const quoted = currentContent.extendedTextMessage?.contextInfo?.quotedMessage
+    ? unwrapMessage(currentContent.extendedTextMessage.contextInfo.quotedMessage)
+    : {};
+  const typedText = args.join(' ').trim();
+  const quotedText = quoted.conversation
+    || quoted.extendedTextMessage?.text
+    || quoted.imageMessage?.caption
+    || quoted.videoMessage?.caption
+    || quoted.documentMessage?.caption
+    || quoted.documentWithCaptionMessage?.message?.documentMessage?.caption
+    || '';
+  const text = typedText || quotedText;
+  if (!text) return send(sock, from, '❌ Falta o texto. Use /qc texto ou responda a uma mensagem com /qc.');
+  if (text.length > 400) return send(sock, from, '❌ O texto é muito grande. Máximo: 400 caracteres.');
+
+  const quotedAuthor = quotedParticipant(message);
+  const author = quotedAuthor || message.key?.participant || from;
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+    .filter(Boolean)
+    .map(baseJid)
+    .includes(baseJid(author)));
+  const authorName = typedText
+    ? message.pushName || 'Usuário'
+    : participant?.notify || participant?.name || message.pushName || 'Usuário';
+  let profileImage = 'https://telegra.ph/file/b5427ea4b8701bc47e751.jpg';
+  try { profileImage = await sock.profilePictureUrl(author, 'image'); } catch {}
+
+  const payload = {
+    type: 'quote',
+    format: 'png',
+    backgroundColor: '#0D0D0D',
+    width: 512,
+    height: 768,
+    scale: 2,
+    messages: [{
+      entities: [],
+      avatar: true,
+      from: { id: 1, name: authorName, photo: { url: profileImage } },
+      text,
+      replyMessage: {}
+    }]
+  };
+
+  let response;
+  let lastError;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      response = await axios.post('https://cognima-quote.onrender.com/generate', payload, {
+        headers: { 'Content-Type': 'application/json' },
+        timeout: 30_000,
+        validateStatus: (status) => status >= 200 && status < 500
+      });
+      if (response.status >= 200 && response.status < 300) break;
+      lastError = new Error(`Serviço QC respondeu HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+
+  const image = response?.data?.result?.image;
+  if (!image) throw new Error(lastError?.message || 'O serviço QC não retornou uma imagem.');
+  await sendSticker(sock, from, {
+    sticker: Buffer.from(image, 'base64'),
+    author: ` ${message.pushName || ''} \n ${config.nomebot || 'Shania Yan Lite'} \n Dono ${config.nomedono || ''} `,
+    packname: 'Usuario',
+    type: 'image'
+  }, { quoted: message });
 }
 
 async function makeAudioSticker(sock, message, from) {
@@ -1252,6 +1324,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
     case 'configuracao': return sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin);
+    case 'qc':
+      return makeQc(sock, message, metadata, from, args);
     case 'sticker':
     case 'st':
     case 'stk':
@@ -1667,6 +1741,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix), findPrivateMenuMedia());
     case 'configgrupo':
       return sendMenuWithMedia(sock, message, from, await configMenu(prefix), findPrivateMenuMedia());
+    case 'qc':
+      return makeQc(sock, message, null, from, args);
     case 'sticker':
     case 'st':
     case 'stk':

@@ -1052,6 +1052,7 @@ Esses comandos exigem permissão de administrador. Algumas ações também exige
 ## Figurinhas e mídia
 
 - \`${prefixo}sticker\`, \`${prefixo}s\`, \`${prefixo}st\` ou \`${prefixo}stk\` — figurinha comum.
+- \`${prefixo}qc texto\` — figurinha de citação ou resposta a uma mensagem.
 - \`${prefixo}scs\` — figurinha com som.
 - \`${prefixo}toimg\` — figurinha para imagem.
 - \`${prefixo}rename Autor/Pacote\` — altera os dados da figurinha respondida.
