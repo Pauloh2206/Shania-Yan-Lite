@@ -339,7 +339,7 @@ async function runPing(sock, message, from, metadata = null) {
   return send(sock, from, [
     '╭━━━⊱ 🏓 *PING* ⊰━━━╮',
     '│',
-    '│ 🤖 *Shania Yan Lite*',
+    '│ 🌸 *Shania Yan Lite*',
     `│ 📦 Versão: *${version}*`,
     `│ ⏱️ Uptime: *${hours}h ${minutes}m ${seconds}s*`,
     `│ ⚡ Latência: *${Date.now() - startedAt}ms*`,
@@ -912,7 +912,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   const renderUpdateProgress = (dots) => [
     '╭━━━⊱ 🚀 *ATUALIZAÇÃO DO BOT* ⊰━━━╮',
     '│',
-    '│ 🤖 *Shania Yan Lite*',
+    '│ 🌸 *Shania Yan Lite*',
     `│ ⏳ *Atualizando${'.'.repeat(dots)}*`,
     '│',
     `│ 📦 *${versionStatus.currentVersion}*  ➜  *${targetVersion}*`,
