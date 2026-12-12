@@ -1,9 +1,8 @@
 const categoryMenu = (icon, title, lines, footer = '') => [
-  `🌸 *${icon} ${title}*`,
-  '_Central de comandos_',
-  '',
-  ...lines,
-  ...(footer ? ['', footer] : [])
+  `┌─ ${icon} *${title}*`,
+  '│',
+  ...lines.map((line) => line ? `│ ${line}` : '│'),
+  `└─ ${footer || '_Use /menu para voltar._'}`
 ].join('\n');
 
 export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite', greeting = '') {
