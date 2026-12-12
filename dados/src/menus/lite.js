@@ -88,8 +88,6 @@ export async function moderationMenu(prefix = '/') {
     `📋 *${prefix}listblacklist* — listar bloqueados`,
     `✅ *${prefix}addwhitelist @pessoa* — permitir exceção`,
     `📋 *${prefix}wllist* — listar exceções`,
-    `🛡️ *${prefix}addmod @pessoa* — moderador Lite`,
-    `👥 *${prefix}listmods* — listar moderadores Lite`,
     `🧹 *${prefix}clean* — limpar o chat (alias: limpar)`,
     '',
     '*CONTROLE DO GRUPO*',

@@ -65,7 +65,7 @@ const KNOWN_COMMANDS = new Set([
   'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
   'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'blacklist', 'addblacklist', 'delblacklist', 'unblacklist', 'listblacklist',
   'addwhitelist', 'wladd', 'wl.add', 'wllist', 'wl.lista', 'wlremove', 'wl.remove', 'listawhitelist', 'removewhitelist',
-  'addmod', 'delmod', 'listmods', 'modlist', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+  'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
   'antibtn', 'antibotao', 'antidoc', 'antifig', 'antiloc', 'antistatus', 'limitmessage', 'dellimitmessage', 'minmessage',
   'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
   'saida', 'exitmsg', 'textsaiu', 'legendasaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg', 'configsaida',
@@ -1115,8 +1115,7 @@ async function managePremiumCommand(sock, from, args, prefix, command, requester
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
   const admins = adminList(metadata);
   const senderIsPremium = await isPremiumUser(messageJids(message, sender));
-  const senderIsModerator = group.moderators.includes(baseJid(sender));
-  const senderIsAdmin = isOwner(sender) || senderIsModerator
+  const senderIsAdmin = isOwner(sender)
     || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
@@ -1131,7 +1130,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
     'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'blacklist', 'addblacklist', 'delblacklist', 'unblacklist', 'listblacklist',
     'addwhitelist', 'wladd', 'wl.add', 'wllist', 'wl.lista', 'wlremove', 'wl.remove', 'listawhitelist', 'removewhitelist',
-    'addmod', 'delmod', 'listmods', 'modlist', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'setdiv',
+    'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'setdiv',
     'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
     'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
     'saida', 'exitmsg', 'textsaiu', 'legendasaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg', 'configsaida',
@@ -1395,26 +1394,6 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return send(sock, from, ['wlremove', 'wl.remove', 'removewhitelist'].includes(command)
         ? `Usuário removido da whitelist: ${mention(target)}`
         : `Usuário adicionado à whitelist: ${mention(target)}`, { mentions: [target] });
-    }
-    case 'addmod':
-    case 'delmod':
-    case 'listmods':
-    case 'modlist': {
-      if (['listmods', 'modlist'].includes(command)) {
-        if (!group.moderators.length) return send(sock, from, 'Não há moderadores Lite cadastrados neste grupo.');
-        return send(sock, from, `*Moderadores Lite*\n\n${group.moderators.map((jid, index) => `${index + 1}. ${mention(jid)}`).join('\n')}`, { mentions: group.moderators });
-      }
-      if (!senderIsAdmin) {
-        return send(sock, from, 'Apenas o dono ou um administrador do grupo pode gerenciar moderadores Lite.');
-      }
-      const target = targetFromMessage(message, args);
-      if (!target) return send(sock, from, `Responda ou mencione alguém. Exemplo: ${prefix}${command} @pessoa`);
-      const moderators = new Set(group.moderators);
-      if (command === 'delmod') moderators.delete(baseJid(target)); else moderators.add(baseJid(target));
-      await updateGroup(from, { moderators: [...moderators] });
-      return send(sock, from, command === 'delmod'
-        ? `Moderador Lite removido: ${mention(target)}`
-        : `Moderador Lite adicionado: ${mention(target)}`, { mentions: [target] });
     }
     case 'addparceria':
     case 'addpartnership': {
@@ -1740,10 +1719,6 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'wl.remove':
     case 'listawhitelist':
     case 'removewhitelist':
-    case 'addmod':
-    case 'delmod':
-    case 'listmods':
-    case 'modlist':
     case 'addparceria':
     case 'addpartnership':
     case 'delparceria':
@@ -1857,7 +1832,7 @@ export default async function ShaniaYanLite(sock, message) {
   if (!metadata) return;
   const sender = message.key.participant || from;
   const admins = adminList(metadata);
-  const senderIsAdmin = isOwner(sender) || group.moderators.includes(baseJid(sender))
+  const senderIsAdmin = isOwner(sender)
     || admins.some((id) => baseJid(id) === baseJid(sender));
   const botIsAdmin = admins.some((id) => baseJid(id) === baseJid(sock.user?.id || ''));
   const now = Date.now();

@@ -33,7 +33,6 @@ const defaults = () => ({
   flood: {},
   blacklist: [],
   whitelist: [],
-  moderators: [],
   partnerships: []
 });
 
@@ -83,7 +82,6 @@ function merge(value = {}) {
     flood: value.flood && typeof value.flood === 'object' ? value.flood : {},
     blacklist: Array.isArray(value.blacklist) ? [...new Set(value.blacklist.filter(item => typeof item === 'string' && item.trim()))] : [],
     whitelist: Array.isArray(value.whitelist) ? [...new Set(value.whitelist.filter(item => typeof item === 'string' && item.trim()))] : [],
-    moderators: Array.isArray(value.moderators) ? [...new Set(value.moderators.filter(item => typeof item === 'string' && item.trim()))] : [],
     partnerships: Array.isArray(value.partnerships) ? value.partnerships.filter(item => item && typeof item === 'object' && typeof item.name === 'string' && typeof item.link === 'string') : []
   };
 }
