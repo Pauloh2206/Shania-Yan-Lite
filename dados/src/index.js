@@ -24,6 +24,7 @@ import {
   removeSubowner,
   setMasterCode
 } from './utils/subownerStore.js';
+import { getCommandPermission, setCommandPermission, supportedPermissionCommands } from './utils/commandPermissionStore.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
@@ -80,7 +81,7 @@ const KNOWN_COMMANDS = new Set([
   'mute', 'mutar', 'desmute', 'desmutar', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
   'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
-  'resetinstalacao'
+  'resetinstalacao', 'permissao', 'permissoes'
 ]);
 function isOwner(jid = '') {
   const ownerConfig = getOwnerConfig();
@@ -622,6 +623,35 @@ async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
   return send(sock, from, enabled
     ? '╭━━━⊱ 🔔 *AVISOS GLOBAIS ATIVADOS* ⊰━━━╮\n│ A instalação voltará a receber\n│ avisos de novas atualizações.\n╰━━━━━━━━━━━━━━━━━━━━╯'
     : '╭━━━⊱ 🔕 *AVISOS GLOBAIS DESATIVADOS* ⊰━━━╮\n│ Nenhum grupo ou conversa receberá\n│ avisos automáticos de atualização.\n│\n│ Para reativar: /avisoupdateglobal on\n╰━━━━━━━━━━━━━━━━━━━━╯');
+}
+
+async function setCommandPermissionMode(sock, message, from, args, prefix) {
+  if (from.endsWith('@g.us')) {
+    return send(sock, from, `🔐 Por segurança, use ${prefix}permissao no privado do dono principal.`);
+  }
+  if (!isOwner(message.key?.participant || from)) {
+    return send(sock, from, '🚫 Apenas o dono principal pode alterar a permissão dos comandos.');
+  }
+
+  const command = normalizeCommand(args[0] || '');
+  const requestedMode = normalizeCommand(args[1] || '');
+  const supported = supportedPermissionCommands();
+  if (!supported.includes(command) || !['on', 'off', 'todos', 'publico', 'restrito', 'dono'].includes(requestedMode)) {
+    return send(sock, from, [
+      '⚙️ *PERMISSÃO DE COMANDO*',
+      '',
+      `Comandos configuráveis: ${supported.map(item => `*${item}*`).join(', ')}.`,
+      '',
+      `Liberar para todos: *${prefix}permissao play on*`,
+      `Restringir ao dono/subdonos: *${prefix}permissao play off*`
+    ].join('\n'));
+  }
+
+  const mode = ['on', 'todos', 'publico'].includes(requestedMode) ? 'public' : 'restricted';
+  await setCommandPermission(command, mode);
+  return send(sock, from, mode === 'public'
+    ? `✅ O comando *${prefix}${command}* agora pode ser usado por todos.`
+    : `🔒 O comando *${prefix}${command}* voltou a ser exclusivo do dono e dos subdonos.`);
 }
 
 async function applySCSBeforeRestart() {
@@ -1209,7 +1239,7 @@ async function resetInstallation(sock, message, from, args, prefix) {
 
     await fs.mkdir(databaseDir, { recursive: true });
     await fs.writeFile(groupStorePath, '{}\n', 'utf8');
-    for (const file of ['subowner-config.json', 'subowners.json', 'relatorio.txt', 'relatorio.md']) {
+    for (const file of ['subowner-config.json', 'subowners.json', 'command-permissions.json', 'relatorio.txt', 'relatorio.md']) {
       await fs.rm(path.join(databaseDir, file), { force: true });
     }
 
@@ -1274,8 +1304,13 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const senderIsAdmin = isOwner(sender) || senderIsSubowner || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
-  if (['play', 'scs'].includes(command) && !isOwner(sender) && !senderIsSubowner) {
+  if (['play', 'scs'].includes(command)
+    && await getCommandPermission(command) === 'restricted'
+    && !isOwner(sender) && !senderIsSubowner) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
+  }
+  if (['permissao', 'permissoes'].includes(command)) {
+    return setCommandPermissionMode(sock, message, from, args, prefix);
   }
   if (command === 'addsubdono') {
     return addSubownerDirectly(sock, message, from, args, prefix, sender);
@@ -1513,11 +1548,15 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 
 async function privateCommandHandler(sock, message, from, command, args, prefix) {
   if (['play', 'scs'].includes(command)
+    && await getCommandPermission(command) === 'restricted'
     && !isOwner(from)
     && !(await isSubowner(messageJids(message, from)))) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
   switch (command) {
+    case 'permissao':
+    case 'permissoes':
+      return setCommandPermissionMode(sock, message, from, args, prefix);
     case 'ajudachavesub':
     case 'tutorialsub':
       return send(sock, from, subownerKeyHelp(prefix));
