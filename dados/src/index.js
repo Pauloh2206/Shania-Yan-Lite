@@ -191,8 +191,14 @@ function targetFromMessage(message, args = []) {
   const content = unwrapMessage(message?.message || {});
   const mentioned = content.extendedTextMessage?.contextInfo?.mentionedJid?.[0];
   const replied = quotedParticipant(message);
-  const number = args.find((arg) => /^\d{10,15}$/.test(arg.replace(/\D/g, '')));
-  return mentioned || replied || (number ? `${number.replace(/\D/g, '')}@s.whatsapp.net` : null);
+  const phoneParts = [];
+  for (const arg of args) {
+    if (!/^[+\d().\-\s]+$/.test(arg)) break;
+    phoneParts.push(arg);
+  }
+  const number = phoneParts.join('').replace(/\D/g, '');
+  const normalizedNumber = /^\d{8,15}$/.test(number) ? number : '';
+  return mentioned || replied || (normalizedNumber ? `${normalizedNumber}@s.whatsapp.net` : null);
 }
 
 async function send(sock, jid, text, options = {}) {
