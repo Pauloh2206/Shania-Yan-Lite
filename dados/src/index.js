@@ -80,12 +80,24 @@ const KNOWN_COMMANDS = new Set([
   'tagall', 'marcar', 'mark', 'hidetag', 'totag',
   'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
   'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
-  'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
-  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
-  'saida', 'exitmsg', 'textsaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg',
-  'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
+  'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'blacklist', 'addblacklist', 'delblacklist', 'unblacklist', 'listblacklist',
+  'addwhitelist', 'wladd', 'wl.add', 'wllist', 'wl.lista', 'wlremove', 'wl.remove', 'listawhitelist', 'removewhitelist',
+  'addmod', 'delmod', 'listmods', 'modlist', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+  'antibtn', 'antibotao', 'antidoc', 'antifig', 'antiloc', 'antistatus', 'limitmessage', 'dellimitmessage', 'minmessage',
+  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
+  'saida', 'exitmsg', 'textsaiu', 'legendasaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg', 'configsaida',
+  'setregras', 'setprefix', 'setname', 'setdesc', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'parcerias', 'partnerships', 'div', 'divulgar', 'setdiv',
+  'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
   'resetinstalacao', 'permissao', 'permissoes'
+]);
+
+const OWNER_ONLY_COMMANDS = new Set([
+  'reiniciar', 'restart', 'reboot', 'fotomenu', 'bannermenu', 'setbannermenu',
+  'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos', 'gerarchavesub',
+  'alterarsenha', 'alterarcodigosub', 'resetinstalacao', 'permissao', 'permissoes',
+  'limpardb', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
+  'updateavisosglobal', 'atualizar', 'update', 'atualizarbot'
 ]);
 function isOwner(jid = '') {
   const ownerConfig = getOwnerConfig();
@@ -460,6 +472,18 @@ function extractBody(message) {
     || '';
 }
 
+function messageFeatureFlags(message, from, body = '') {
+  const content = unwrapMessage(message?.message || {});
+  return {
+    button: Boolean(content.buttonsResponseMessage || content.listResponseMessage || content.templateButtonReplyMessage),
+    document: Boolean(content.documentMessage || content.documentWithCaptionMessage),
+    sticker: Boolean(content.stickerMessage),
+    location: Boolean(content.locationMessage || content.liveLocationMessage),
+    status: from === 'status@broadcast',
+    length: String(body || '').length
+  };
+}
+
 function isForwardedMessage(message) {
   const content = unwrapMessage(message?.message || {});
   const messageTypes = [
@@ -521,7 +545,11 @@ async function registerWarning(sock, from, group, target, reason, issuer, botIsA
 
   if (current.length >= 3) {
     delete warnings[targetKey];
-    await updateGroup(from, { warnings });
+    await updateGroup(from, {
+      warnings,
+      blacklist: [...new Set([...group.blacklist, targetKey])],
+      whitelist: group.whitelist.filter(jid => jid !== targetKey)
+    });
     if (botIsAdmin) {
       await sock.groupParticipantsUpdate(from, [target], 'remove');
       await send(sock, from, `${mention(target)} atingiu 3 advertências e foi removido automaticamente.`, { mentions: [target] });
@@ -671,6 +699,9 @@ async function setCommandPermissionMode(sock, message, from, args, prefix) {
   const command = normalizeCommand(args[0] || '');
   const requestedMode = normalizeCommand(args[1] || '');
   const supported = [...KNOWN_COMMANDS].filter(item => !['permissao', 'permissoes'].includes(item));
+  if (OWNER_ONLY_COMMANDS.has(command)) {
+    return send(sock, from, `🚫 O comando ${prefix}${command} é exclusivo do dono principal e não pode ser delegado a subdonos.`);
+  }
   if (!KNOWN_COMMANDS.has(command) || ['permissao', 'permissoes'].includes(command)
     || !['on', 'off', 'todos', 'publico', 'restrito', 'dono'].includes(requestedMode)) {
     return send(sock, from, [
@@ -1368,9 +1399,14 @@ async function sendGroupConfig(sock, from, group, metadata, prefix, botIsAdmin) 
 async function commandHandler(sock, message, metadata, group, from, sender, command, args, prefix) {
   const admins = adminList(metadata);
   const senderIsSubowner = await isSubowner(messageJids(message, sender));
-  const senderIsAdmin = isOwner(sender) || senderIsSubowner || admins.some((id) => baseJid(id) === baseJid(sender));
+  const senderIsModerator = group.moderators.includes(baseJid(sender));
+  const senderIsAdmin = isOwner(sender) || senderIsSubowner || senderIsModerator
+    || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
+  if (OWNER_ONLY_COMMANDS.has(command) && !isOwner(sender)) {
+    return send(sock, from, '🚫 Este comando é exclusivo do dono principal.');
+  }
   if (await getCommandPermission(command) === 'restricted'
     && !isOwner(sender) && !senderIsSubowner) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
@@ -1411,10 +1447,13 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const adminOnly = new Set([
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
     'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
-    'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
-    'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
-    'saida', 'exitmsg', 'textsaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg',
-    'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+    'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'blacklist', 'addblacklist', 'delblacklist', 'unblacklist', 'listblacklist',
+    'addwhitelist', 'wladd', 'wl.add', 'wllist', 'wl.lista', 'wlremove', 'wl.remove', 'listawhitelist', 'removewhitelist',
+    'addmod', 'delmod', 'listmods', 'modlist', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'setdiv',
+    'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
+    'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'legendabv', 'fotobv', 'delfotobv', 'rmwelcomeimg',
+    'saida', 'exitmsg', 'textsaiu', 'legendasaiu', 'fotosaida', 'fotosaiu', 'imgsaiu', 'delfotosaiu', 'rmfotosaiu', 'exitimg', 'rmexitimg', 'configsaida',
+    'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd', 'antibtn', 'antibotao', 'antidoc', 'antifig', 'antiloc', 'antistatus', 'limitmessage', 'dellimitmessage', 'minmessage',
     'setregras', 'addregra', 'addrule', 'delregra', 'delrule', 'setprefix', 'setname', 'setdesc', 'prefixo',
     'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo',
     'fechar', 'fechargrupo', 'closegp', 'fechargp', 'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
@@ -1435,6 +1474,12 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     }
     if (['ban', 'banir', 'kick', 'expulsar'].includes(command)) {
       await sock.groupParticipantsUpdate(from, [target], 'remove');
+      if (['ban', 'banir'].includes(command)) {
+        await updateGroup(from, {
+          blacklist: [...new Set([...group.blacklist, baseJid(target)])],
+          whitelist: group.whitelist.filter(jid => jid !== baseJid(target))
+        });
+      }
       return send(sock, from, `Usuário removido: ${mention(target)}`, { mentions: [target] });
     }
     if (['promover', 'promote'].includes(command)) {
@@ -1618,6 +1663,109 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       const text = entries.map(([jid, items]) => `${mention(jid)} (${items.length}/3)\n${items.map((item, index) => `  ${index + 1}. ${item.reason}`).join('\n')}`).join('\n\n');
       return send(sock, from, `*Lista de advertências*\n\n${text}`, { mentions });
     }
+    case 'addblacklist':
+    case 'blacklist':
+    case 'delblacklist':
+    case 'unblacklist':
+    case 'listblacklist': {
+      if (command === 'blacklist' || command === 'listblacklist') {
+        if (!group.blacklist.length) return send(sock, from, 'A blacklist deste grupo está vazia.');
+        const text = group.blacklist.map((jid, index) => `${index + 1}. ${mention(jid)}`).join('\n');
+        return send(sock, from, `*Blacklist do grupo*\n\n${text}`, { mentions: group.blacklist });
+      }
+      const target = targetFromMessage(message, args);
+      if (!target) return send(sock, from, `Responda, mencione ou informe o número. Exemplo: ${prefix}${command} @pessoa`);
+      const key = baseJid(target);
+      const blacklist = new Set(group.blacklist);
+      const whitelist = new Set(group.whitelist);
+      if (['delblacklist', 'unblacklist'].includes(command)) blacklist.delete(key);
+      else { blacklist.add(key); whitelist.delete(key); }
+      await updateGroup(from, { blacklist: [...blacklist], whitelist: [...whitelist] });
+      if (['delblacklist', 'unblacklist'].includes(command)) return send(sock, from, `Usuário removido da blacklist: ${mention(target)}`, { mentions: [target] });
+      if (botIsAdmin && metadata.participants.some(participant => baseJid(participant.id) === key)) {
+        await sock.groupParticipantsUpdate(from, [target], 'remove');
+      }
+      return send(sock, from, `Usuário adicionado à blacklist: ${mention(target)}`, { mentions: [target] });
+    }
+    case 'addwhitelist':
+    case 'wladd':
+    case 'wl.add':
+    case 'wllist':
+    case 'wl.lista':
+    case 'wlremove':
+    case 'wl.remove':
+    case 'listawhitelist':
+    case 'removewhitelist': {
+      if (['wllist', 'wl.lista', 'listawhitelist'].includes(command)) {
+        if (!group.whitelist.length) return send(sock, from, 'A whitelist deste grupo está vazia.');
+        const text = group.whitelist.map((jid, index) => `${index + 1}. ${mention(jid)}`).join('\n');
+        return send(sock, from, `*Whitelist do grupo*\n\n${text}`, { mentions: group.whitelist });
+      }
+      const target = targetFromMessage(message, args);
+      if (!target) return send(sock, from, `Responda, mencione ou informe o número. Exemplo: ${prefix}${command} @pessoa`);
+      const key = baseJid(target);
+      const whitelist = new Set(group.whitelist);
+      const blacklist = new Set(group.blacklist);
+      if (['wlremove', 'wl.remove', 'removewhitelist'].includes(command)) whitelist.delete(key);
+      else { whitelist.add(key); blacklist.delete(key); }
+      await updateGroup(from, { blacklist: [...blacklist], whitelist: [...whitelist] });
+      return send(sock, from, ['wlremove', 'wl.remove', 'removewhitelist'].includes(command)
+        ? `Usuário removido da whitelist: ${mention(target)}`
+        : `Usuário adicionado à whitelist: ${mention(target)}`, { mentions: [target] });
+    }
+    case 'addmod':
+    case 'delmod':
+    case 'listmods':
+    case 'modlist': {
+      if (['listmods', 'modlist'].includes(command)) {
+        if (!group.moderators.length) return send(sock, from, 'Não há moderadores Lite cadastrados neste grupo.');
+        return send(sock, from, `*Moderadores Lite*\n\n${group.moderators.map((jid, index) => `${index + 1}. ${mention(jid)}`).join('\n')}`, { mentions: group.moderators });
+      }
+      if (!isOwner(sender) && !adminList(metadata).some(id => baseJid(id) === baseJid(sender))) {
+        return send(sock, from, 'Apenas o dono ou um administrador do grupo pode gerenciar moderadores Lite.');
+      }
+      const target = targetFromMessage(message, args);
+      if (!target) return send(sock, from, `Responda ou mencione alguém. Exemplo: ${prefix}${command} @pessoa`);
+      const moderators = new Set(group.moderators);
+      if (command === 'delmod') moderators.delete(baseJid(target)); else moderators.add(baseJid(target));
+      await updateGroup(from, { moderators: [...moderators] });
+      return send(sock, from, command === 'delmod'
+        ? `Moderador Lite removido: ${mention(target)}`
+        : `Moderador Lite adicionado: ${mention(target)}`, { mentions: [target] });
+    }
+    case 'addparceria':
+    case 'addpartnership': {
+      const [name, link] = args.join(' ').split('|').map(item => item.trim());
+      if (!name || !link) return send(sock, from, `Use ${prefix}${command} nome | link`);
+      const partnerships = [...group.partnerships.filter(item => item.name !== name), { name, link }];
+      await updateGroup(from, { partnerships });
+      return send(sock, from, `Parceria adicionada: ${name}`);
+    }
+    case 'delparceria':
+    case 'delpartnership': {
+      const name = args.join(' ').trim();
+      if (!name) return send(sock, from, `Use ${prefix}${command} nome`);
+      const partnerships = group.partnerships.filter(item => item.name.toLowerCase() !== name.toLowerCase());
+      await updateGroup(from, { partnerships });
+      return send(sock, from, `Parceria removida: ${name}`);
+    }
+    case 'parcerias':
+    case 'partnerships': {
+      if (!group.partnerships.length) return send(sock, from, 'Não há parcerias cadastradas.');
+      return send(sock, from, `*Parcerias*\n\n${group.partnerships.map(item => `• *${item.name}*\n${item.link}`).join('\n\n')}`);
+    }
+    case 'div':
+    case 'divulgar':
+    case 'setdiv': {
+      if (command === 'setdiv') {
+        const [name, link] = args.join(' ').split('|').map(item => item.trim());
+        if (!name || !link) return send(sock, from, `Use ${prefix}setdiv nome | link`);
+        await updateGroup(from, { partnerships: [...group.partnerships.filter(item => item.name !== name), { name, link }] });
+        return send(sock, from, `Divulgação configurada: ${name}`);
+      }
+      if (!group.partnerships.length) return send(sock, from, 'Não há divulgação/parcerias cadastradas.');
+      return send(sock, from, group.partnerships.map(item => `📣 *${item.name}*\n${item.link}`).join('\n\n'));
+    }
     case 'bemvindo':
     case 'welcome':
     case 'boasvindas':
@@ -1631,7 +1779,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return send(sock, from, `Mensagens de boas-vindas ${enabled ? 'ativadas' : 'desativadas'}.`);
     }
     case 'welcomemsg':
-    case 'textbv': {
+    case 'textbv':
+    case 'legendabv': {
       const text = args.join(' ').trim();
       if (!text) return send(sock, from, `Use ${prefix}${command} texto. Variáveis: #numerodele#, #nomedogp#, #membros# e #desc#.`);
       await updateGroup(from, { welcomeText: text });
@@ -1647,12 +1796,15 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return send(sock, from, `Mensagens de saída ${enabled ? 'ativadas' : 'desativadas'}.`);
     }
     case 'exitmsg':
-    case 'textsaiu': {
+    case 'textsaiu':
+    case 'legendasaiu': {
       const text = args.join(' ').trim();
       if (!text) return send(sock, from, `Use ${prefix}${command} texto. Variáveis: #numerodele#, #nomedogp#, #membros# e #desc#.`);
       await updateGroup(from, { exitText: text });
       return send(sock, from, 'Texto de saída atualizado.');
     }
+    case 'configsaida':
+      return send(sock, from, `*Configuração de saída*\n\nStatus: ${group.exitEnabled ? 'ativada' : 'desativada'}\nTexto: ${group.exitText || 'padrão'}\nMídia: ${group.exitMedia ? 'configurada' : 'não configurada'}`);
     case 'fotobv':
       return setGroupEventMedia(sock, message, from, 'welcome', prefix);
     case 'delfotobv':
@@ -1689,13 +1841,33 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'antilinkgp':
     case 'antiflood':
     case 'antispam':
-    case 'antispamcmd': {
-      const key = { antilink: 'antiLink', antilinkgp: 'antiLink', antiflood: 'antiFlood', antispam: 'antiSpam', antispamcmd: 'antiSpam' }[command];
+    case 'antispamcmd':
+    case 'antibtn':
+    case 'antibotao':
+    case 'antidoc':
+    case 'antifig':
+    case 'antiloc':
+    case 'antistatus': {
+      const key = {
+        antilink: 'antiLink', antilinkgp: 'antiLink', antiflood: 'antiFlood', antispam: 'antiSpam', antispamcmd: 'antiSpam',
+        antibtn: 'antiButton', antibotao: 'antiButton', antidoc: 'antiDoc', antifig: 'antiFig', antiloc: 'antiLoc', antistatus: 'antiStatus'
+      }[command];
       const value = args[0]?.toLowerCase();
       if (!['on', 'off', '1', '0'].includes(value)) return send(sock, from, `Use ${prefix}${command} on ou ${prefix}${command} off.`);
       await updateGroup(from, { [key]: ['on', '1'].includes(value) });
       return send(sock, from, `${command} ${['on', '1'].includes(value) ? 'ativado' : 'desativado'}.`);
     }
+    case 'limitmessage':
+    case 'minmessage': {
+      const value = Number.parseInt(args[0], 10);
+      if (!Number.isInteger(value) || value < 1) return send(sock, from, `Use ${prefix}${command} número positivo.`);
+      const key = command === 'limitmessage' ? 'messageLimit' : 'minMessage';
+      await updateGroup(from, { [key]: value });
+      return send(sock, from, `${command === 'limitmessage' ? 'Limite máximo' : 'Tamanho mínimo'} configurado: ${value} caracteres.`);
+    }
+    case 'dellimitmessage':
+      await updateGroup(from, { messageLimit: 0 });
+      return send(sock, from, 'Limite máximo de mensagem removido.');
     case 'setregras': {
       const text = args.join(' ').trim();
       if (!text) return send(sock, from, `Use ${prefix}setregras texto das regras.`);
@@ -1756,6 +1928,9 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 }
 
 async function privateCommandHandler(sock, message, from, command, args, prefix) {
+  if (OWNER_ONLY_COMMANDS.has(command) && !isOwner(from)) {
+    return send(sock, from, '🚫 Este comando é exclusivo do dono principal.');
+  }
   if (await getCommandPermission(command) === 'restricted'
     && !isOwner(from)
     && !(await isSubowner(messageJids(message, from)))) {
@@ -1878,9 +2053,12 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'bv':
     case 'welcomemsg':
     case 'textbv':
+    case 'legendabv':
     case 'saida':
     case 'exitmsg':
     case 'textsaiu':
+    case 'legendasaiu':
+    case 'configsaida':
     case 'fotobv':
     case 'delfotobv':
     case 'rmwelcomeimg':
@@ -1891,6 +2069,33 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'rmfotosaiu':
     case 'exitimg':
     case 'rmexitimg':
+    case 'blacklist':
+    case 'addblacklist':
+    case 'delblacklist':
+    case 'unblacklist':
+    case 'listblacklist':
+    case 'addwhitelist':
+    case 'wladd':
+    case 'wl.add':
+    case 'wllist':
+    case 'wl.lista':
+    case 'wlremove':
+    case 'wl.remove':
+    case 'listawhitelist':
+    case 'removewhitelist':
+    case 'addmod':
+    case 'delmod':
+    case 'listmods':
+    case 'modlist':
+    case 'addparceria':
+    case 'addpartnership':
+    case 'delparceria':
+    case 'delpartnership':
+    case 'parcerias':
+    case 'partnerships':
+    case 'div':
+    case 'divulgar':
+    case 'setdiv':
     case 'tagall':
     case 'marcar':
     case 'mark':
@@ -1925,6 +2130,15 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'antiflood':
     case 'antispam':
     case 'antispamcmd':
+    case 'antibtn':
+    case 'antibotao':
+    case 'antidoc':
+    case 'antifig':
+    case 'antiloc':
+    case 'antistatus':
+    case 'limitmessage':
+    case 'dellimitmessage':
+    case 'minmessage':
     case 'setregras':
     case 'setprefix':
     case 'setname':
@@ -1987,10 +2201,29 @@ export default async function ShaniaYanLite(sock, message) {
   if (!metadata) return;
   const sender = message.key.participant || from;
   const admins = adminList(metadata);
-  const senderIsAdmin = isOwner(sender) || admins.some((id) => baseJid(id) === baseJid(sender));
+  const senderIsSubowner = await isSubowner(messageJids(message, sender));
+  const senderIsAdmin = isOwner(sender) || senderIsSubowner || group.moderators.includes(baseJid(sender))
+    || admins.some((id) => baseJid(id) === baseJid(sender));
   const botIsAdmin = admins.some((id) => baseJid(id) === baseJid(sock.user?.id || ''));
   const now = Date.now();
   const senderKey = baseJid(sender);
+  const features = messageFeatureFlags(message, from, body);
+
+  const automaticFilters = [
+    [group.antiButton, features.button, 'Botões não permitidos'],
+    [group.antiDoc, features.document, 'Documentos não permitidos'],
+    [group.antiFig, features.sticker, 'Figurinhas não permitidas'],
+    [group.antiLoc, features.location, 'Localização não permitida'],
+    [group.antiStatus, features.status, 'Status não permitido'],
+    [group.messageLimit > 0, features.length > group.messageLimit, 'Mensagem acima do limite de caracteres'],
+    [group.minMessage > 0 && features.length > 0, features.length < group.minMessage, 'Mensagem abaixo do mínimo de caracteres']
+  ];
+  const matchedFilter = automaticFilters.find(([enabled, matched]) => enabled && matched);
+  if (!senderIsAdmin && matchedFilter) {
+    if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });
+    await registerWarning(sock, from, group, sender, matchedFilter[2], 'automatico', botIsAdmin, true);
+    return;
+  }
 
   if (!senderIsAdmin && group.antiLink && /(https?:\/\/|chat\.whatsapp\.com\/)/i.test(body)) {
     if (botIsAdmin) await sock.sendMessage(from, { delete: message.key });

@@ -47,6 +47,10 @@ export async function groupMenu(prefix = '/') {
     `➖ *${prefix}delregra número* — remover regra (alias: delrule)`,
     `🏷️ *${prefix}setname nome* — alterar nome`,
     `📄 *${prefix}setdesc texto* — alterar descrição`,
+    `🤝 *${prefix}parcerias* — listar parcerias`,
+    `📣 *${prefix}divulgar* — divulgar parcerias`,
+    `➕ *${prefix}addparceria nome | link* — cadastrar parceria`,
+    `➖ *${prefix}delparceria nome* — remover parceria`,
     '',
     '*MARCAÇÕES*',
     `📢 *${prefix}tagall* — menciona todos (aliases: marcar, mark)`,
@@ -75,6 +79,12 @@ export async function moderationMenu(prefix = '/') {
     `⚠️ *${prefix}adv @pessoa motivo* — advertir (alias: advertir)`,
     `📋 *${prefix}listadv* — listar advertências`,
     `➖ *${prefix}rmadv @pessoa* — remover advertência (alias: removeradv)`,
+    `🚫 *${prefix}addblacklist @pessoa* — banimento persistente`,
+    `📋 *${prefix}listblacklist* — listar bloqueados`,
+    `✅ *${prefix}addwhitelist @pessoa* — permitir exceção`,
+    `📋 *${prefix}wllist* — listar exceções`,
+    `🛡️ *${prefix}addmod @pessoa* — moderador Lite`,
+    `👥 *${prefix}listmods* — listar moderadores Lite`,
     `🧹 *${prefix}clean* — limpar o chat (alias: limpar)`,
     '',
     '*CONTROLE DO GRUPO*',
@@ -85,6 +95,9 @@ export async function moderationMenu(prefix = '/') {
     `🔗 *${prefix}antilink on/off* — também aceita antilinkgp`,
     `🌊 *${prefix}antiflood on/off*`,
     `🛑 *${prefix}antispam on/off* — também aceita antispamcmd`,
+    `🔘 *${prefix}antibtn on/off* (antibotao) · 📄 *${prefix}antidoc on/off*`,
+    `🖼️ *${prefix}antifig on/off* · 📍 *${prefix}antiloc on/off* · 📡 *${prefix}antistatus on/off*`,
+    `📏 *${prefix}limitmessage número* · *${prefix}minmessage número*`,
     '⚠️ Link, flood e spam contam como advertências; 3 removem o usuário.'
   ], '_Responda ou mencione a pessoa para selecionar um membro._');
 }
@@ -104,17 +117,19 @@ export async function stickerMenu(prefix = '/') {
 
 export async function donoMenu(prefix = '/') {
   return categoryMenu('👑', 'DONO', [
-    '*SUBDONOS E PERMISSÕES*',
+    '*DONO E SUBDONOS*',
     `🔐 *${prefix}autorizarsub* — solicitar autorização de subdono`,
     `🚪 *${prefix}removersub* — solicitar remoção do próprio acesso`,
+    `🎵 *${prefix}play música* — disponível ao dono/subdono`,
+    `🎵 *${prefix}scs* — figurinha com som`,
+    '',
+    '*SOMENTE DONO PRINCIPAL*',
     `➕ *${prefix}addsubdono @pessoa* — adicionar subdono`,
     `📋 *${prefix}listsubdonos* — listar com numeração`,
     `➖ *${prefix}remsubdono número* — remover pela lista`,
     `🔑 *${prefix}gerarchavesub* — gerar chave de uso único`,
     `📘 *${prefix}ajudachavesub* — tutorial rápido`,
-    `⚙️ *${prefix}permissao comando on/off* — liberar ou restringir qualquer comando`,
-    '',
-    '*MANUTENÇÃO E CONFIGURAÇÃO*',
+    `⚙️ *${prefix}permissao comando on/off* — delegar comandos compatíveis`,
     `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,
     `🧹 *${prefix}limpardb* — remover registros obsoletos`,
     `🔄 *${prefix}atualizar* — verificar atualização`,
@@ -123,7 +138,7 @@ export async function donoMenu(prefix = '/') {
     `🌐 *${prefix}prefixo símbolo* — prefixo global`,
     `🖼️ *${prefix}fotomenu* — alterar banner do menu`,
     `🔁 *${prefix}reiniciar* — reiniciar o bot`
-  ], '_Comandos disponíveis somente ao dono principal, salvo permissões explicitamente indicadas._');
+  ], '_Subdonos podem administrar grupos. Manutenção do bot, subdonos e permissões continuam exclusivas do dono._');
 }
 
 export async function configMenu(prefix = '/') {
@@ -133,10 +148,13 @@ export async function configMenu(prefix = '/') {
     `📜 *${prefix}setregras texto*`,
     `👋 *${prefix}bemvindo on/off* — entrada no grupo (aliases: welcome, bv)`,
     `📝 *${prefix}welcomemsg texto* — texto de entrada (alias: textbv)`,
+    `📝 *${prefix}legendabv texto* — alias do texto de entrada`,
     `🖼️ *${prefix}fotobv* — salvar mídia de entrada`,
     `🗑️ *${prefix}delfotobv* — remover mídia de entrada`,
     `🚪 *${prefix}saida on/off* — saída do grupo`,
     `📝 *${prefix}exitmsg texto* — texto de saída (alias: textsaiu)`,
+    `📝 *${prefix}legendasaiu texto* — alias do texto de saída`,
+    `⚙️ *${prefix}configsaida* — consultar saída`,
     `🖼️ *${prefix}fotosaida* — salvar mídia de saída (aliases: fotosaiu, imgsaiu)`,
     `🗑️ *${prefix}delfotosaiu* — remover mídia de saída`,
     `🔣 *${prefix}setprefix símbolo*`,

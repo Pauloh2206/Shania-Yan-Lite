@@ -25,6 +25,10 @@ function canonicalJid(jid = '') {
   return String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
 }
 
+function baseJid(jid = '') {
+  return canonicalJid(jid);
+}
+
 function participantJid(participant) {
   if (typeof participant === 'string') return participant;
   return participant?.id || participant?.jid || participant?.lid || '';
@@ -68,15 +72,37 @@ export async function handleGroupParticipantsUpdate(sock, info = {}) {
   if (!participants.length) return;
 
   const botIds = new Set([sock.user?.id, sock.user?.lid, sock.user?.jid].map(canonicalJid).filter(Boolean));
-  const relevantParticipants = participants.filter(jid => !botIds.has(jid));
+  let relevantParticipants = participants.filter(jid => !botIds.has(jid));
   if (!relevantParticipants.length) return;
 
   const group = await getGroup(groupId);
-  const enabled = action === 'add' ? group.welcomeEnabled : group.exitEnabled;
-  if (!enabled) return;
-
   const metadata = await sock.groupMetadata(groupId).catch(() => null);
   if (!metadata) return;
+
+  if (action === 'add') {
+    const blocked = relevantParticipants.filter(jid => group.blacklist.includes(baseJid(jid))
+      && !group.whitelist.includes(baseJid(jid)));
+    if (blocked.length) {
+      const metadataBotIds = new Set((metadata.participants || [])
+        .filter(participant => participant.admin)
+        .flatMap(participant => [participant.id, participant.jid, participant.lid])
+        .filter(Boolean)
+        .map(baseJid));
+      const botIsAdmin = [...botIds].some(jid => metadataBotIds.has(baseJid(jid)));
+      if (botIsAdmin) {
+        await sock.groupParticipantsUpdate(groupId, blocked, 'remove');
+        await sock.sendMessage(groupId, {
+          text: `🚫 Usuário(s) bloqueado(s) removido(s): ${blocked.map(jid => `@${jid.split('@')[0]}`).join(', ')}`,
+          mentions: blocked
+        });
+      }
+      relevantParticipants = relevantParticipants.filter(jid => !blocked.includes(jid));
+      if (!relevantParticipants.length) return;
+    }
+  }
+
+  const enabled = action === 'add' ? group.welcomeEnabled : group.exitEnabled;
+  if (!enabled) return;
 
   const template = action === 'add'
     ? (group.welcomeText || DEFAULT_WELCOME)

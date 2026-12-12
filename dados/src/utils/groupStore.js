@@ -13,6 +13,13 @@ const defaults = () => ({
   antiLink: false,
   antiFlood: false,
   antiSpam: false,
+  antiButton: false,
+  antiDoc: false,
+  antiFig: false,
+  antiLoc: false,
+  antiStatus: false,
+  messageLimit: 0,
+  minMessage: 0,
   updateNotifications: true,
   welcomeEnabled: false,
   welcomeText: '',
@@ -23,7 +30,11 @@ const defaults = () => ({
   adminOnly: false,
   muted: [],
   warnings: {},
-  flood: {}
+  flood: {},
+  blacklist: [],
+  whitelist: [],
+  moderators: [],
+  partnerships: []
 });
 
 async function load() {
@@ -52,6 +63,13 @@ function merge(value = {}) {
     ...value,
     prefixMode: value.prefixMode === 'sem' ? 'sem' : 'com',
     updateNotifications: value.updateNotifications !== false,
+    antiButton: value.antiButton === true,
+    antiDoc: value.antiDoc === true,
+    antiFig: value.antiFig === true,
+    antiLoc: value.antiLoc === true,
+    antiStatus: value.antiStatus === true,
+    messageLimit: Number.isInteger(value.messageLimit) && value.messageLimit > 0 ? value.messageLimit : 0,
+    minMessage: Number.isInteger(value.minMessage) && value.minMessage > 0 ? value.minMessage : 0,
     welcomeEnabled: value.welcomeEnabled === true,
     welcomeText: typeof value.welcomeText === 'string' ? value.welcomeText : '',
     welcomeMedia: typeof value.welcomeMedia === 'string' ? value.welcomeMedia : '',
@@ -62,7 +80,11 @@ function merge(value = {}) {
     adminOnly: value.adminOnly === true,
     muted: Array.isArray(value.muted) ? value.muted : [],
     warnings: value.warnings && typeof value.warnings === 'object' && !Array.isArray(value.warnings) ? value.warnings : {},
-    flood: value.flood && typeof value.flood === 'object' ? value.flood : {}
+    flood: value.flood && typeof value.flood === 'object' ? value.flood : {},
+    blacklist: Array.isArray(value.blacklist) ? [...new Set(value.blacklist.filter(item => typeof item === 'string' && item.trim()))] : [],
+    whitelist: Array.isArray(value.whitelist) ? [...new Set(value.whitelist.filter(item => typeof item === 'string' && item.trim()))] : [],
+    moderators: Array.isArray(value.moderators) ? [...new Set(value.moderators.filter(item => typeof item === 'string' && item.trim()))] : [],
+    partnerships: Array.isArray(value.partnerships) ? value.partnerships.filter(item => item && typeof item === 'object' && typeof item.name === 'string' && typeof item.link === 'string') : []
   };
 }
 
