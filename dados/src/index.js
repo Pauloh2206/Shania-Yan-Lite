@@ -9,7 +9,7 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, donoMenu, configMenu, utilityMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, donoMenu, configMenu, utilityMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
@@ -24,7 +24,7 @@ import {
   removeSubowner,
   setMasterCode
 } from './utils/subownerStore.js';
-import { getCommandPermission, setCommandPermission, supportedPermissionCommands } from './utils/commandPermissionStore.js';
+import { getCommandPermission, setCommandPermission } from './utils/commandPermissionStore.js';
 
 const configPath = path.join(process.cwd(), 'dados', 'src', 'config.json');
 const scsPatchPath = path.join(process.cwd(), 'scs-wa-proto-patch.mjs');
@@ -70,7 +70,7 @@ const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
   'alterarsenha', 'alterarcodigosub', 'gerarchavesub', 'ajudachavesub', 'tutorialsub',
-  'menuseguranca', 'menuautorizacao', 'menusubowner', 'menudono',
+  'menudono',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -345,7 +345,7 @@ function subownerKeyHelp(prefix = '/') {
     '',
     'O código mestre de quatro palavras continua disponível como alternativa.',
     '',
-    `Use *${prefix}menuseguranca* para ver os comandos relacionados.`
+    `Use *${prefix}menudono* para ver os comandos relacionados.`
   ].join('\n');
 }
 
@@ -639,15 +639,16 @@ async function setCommandPermissionMode(sock, message, from, args, prefix) {
 
   const command = normalizeCommand(args[0] || '');
   const requestedMode = normalizeCommand(args[1] || '');
-  const supported = supportedPermissionCommands();
-  if (!supported.includes(command) || !['on', 'off', 'todos', 'publico', 'restrito', 'dono'].includes(requestedMode)) {
+  const supported = [...KNOWN_COMMANDS].filter(item => !['permissao', 'permissoes'].includes(item));
+  if (!KNOWN_COMMANDS.has(command) || ['permissao', 'permissoes'].includes(command)
+    || !['on', 'off', 'todos', 'publico', 'restrito', 'dono'].includes(requestedMode)) {
     return send(sock, from, [
       '⚙️ *PERMISSÃO DE COMANDO*',
       '',
       `Comandos configuráveis: ${supported.map(item => `*${item}*`).join(', ')}.`,
       '',
-      `Liberar para todos: *${prefix}permissao play on*`,
-      `Restringir ao dono/subdonos: *${prefix}permissao play off*`
+      `Liberar para todos: *${prefix}permissao comando on*`,
+      `Restringir ao dono/subdonos: *${prefix}permissao comando off*`
     ].join('\n'));
   }
 
@@ -1339,8 +1340,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   const senderIsAdmin = isOwner(sender) || senderIsSubowner || admins.some((id) => baseJid(id) === baseJid(sender));
   const botId = sock.user?.id || '';
   const botIsAdmin = isBotAdmin(sock, metadata);
-  if (['play', 'scs'].includes(command)
-    && await getCommandPermission(command) === 'restricted'
+  if (await getCommandPermission(command) === 'restricted'
     && !isOwner(sender) && !senderIsSubowner) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
   }
@@ -1467,9 +1467,6 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menumod': return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix));
     case 'menufig':
     case 'menusticker': return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix));
-    case 'menuseguranca':
-    case 'menuautorizacao':
-    case 'menusubowner': return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
     case 'menudono': return sendMenuWithMedia(sock, message, from, await donoMenu(prefix));
     case 'menuutilidade': return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
@@ -1739,8 +1736,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
 }
 
 async function privateCommandHandler(sock, message, from, command, args, prefix) {
-  if (['play', 'scs'].includes(command)
-    && await getCommandPermission(command) === 'restricted'
+  if (await getCommandPermission(command) === 'restricted'
     && !isOwner(from)
     && !(await isSubowner(messageJids(message, from)))) {
     return send(sock, from, '🔒 Este comando é exclusivo do dono e dos subdonos autorizados.');
@@ -1811,10 +1807,6 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menufig':
     case 'menusticker':
       return sendMenuWithMedia(sock, message, from, await stickerMenu(prefix), findPrivateMenuMedia());
-    case 'menuseguranca':
-    case 'menuautorizacao':
-    case 'menusubowner':
-      return sendMenuWithMedia(sock, message, from, await securityMenu(prefix), findPrivateMenuMedia());
     case 'menudono':
       if (!isOwner(from)) return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
       return sendMenuWithMedia(sock, message, from, await donoMenu(prefix), findPrivateMenuMedia());

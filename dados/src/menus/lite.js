@@ -20,9 +20,6 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `🖼️ *FIGURINHAS*  ·  *${prefix}menufig*`,
     'Stickers normais e com som',
     '',
-    `🔐 *SEGURANÇA*  ·  *${prefix}menuseguranca*`,
-    'Autorização e acesso de subdono',
-    '',
     `👑 *DONO*  ·  *${prefix}menudono*`,
     'Comandos exclusivos do dono',
     '',
@@ -104,30 +101,17 @@ export async function stickerMenu(prefix = '/') {
   ], '_Responda à mídia ou figurinha para usar._');
 }
 
-export async function securityMenu(prefix = '/') {
-  return categoryMenu('🔐', 'SEGURANÇA', [
-    '*ACESSO DE SUBDONO*',
-    `🔑 *${prefix}autorizarsub* — iniciar autorização`,
-    `🚪 *${prefix}removersub* — remover seu próprio acesso`,
-    '',
-    'O gerenciamento exclusivo do dono está em',
-    `_${prefix}menudono_`,
-    '',
-    'A autorização é concluída no privado.',
-    'O código nunca deve ser enviado em grupos.',
-    'Cada solicitação expira em 2 minutos.'
-  ], '_O dono e os subdonos podem iniciar solicitações de acesso._');
-}
-
 export async function donoMenu(prefix = '/') {
   return categoryMenu('👑', 'DONO', [
     '*SUBDONOS E PERMISSÕES*',
+    `🔐 *${prefix}autorizarsub* — solicitar autorização de subdono`,
+    `🚪 *${prefix}removersub* — solicitar remoção do próprio acesso`,
     `➕ *${prefix}addsubdono @pessoa* — adicionar subdono`,
     `📋 *${prefix}listsubdonos* — listar com numeração`,
     `➖ *${prefix}remsubdono número* — remover pela lista`,
     `🔑 *${prefix}gerarchavesub* — gerar chave de uso único`,
     `📘 *${prefix}ajudachavesub* — tutorial rápido`,
-    `⚙️ *${prefix}permissao play/scs on/off* — liberar ou restringir`,
+    `⚙️ *${prefix}permissao comando on/off* — liberar ou restringir qualquer comando`,
     '',
     '*MANUTENÇÃO E CONFIGURAÇÃO*',
     `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,

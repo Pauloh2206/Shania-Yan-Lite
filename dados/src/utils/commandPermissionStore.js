@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const filePath = path.join(process.cwd(), 'dados', 'database', 'command-permissions.json');
-const supportedCommands = new Set(['play', 'scs']);
 const defaults = () => ({ play: 'restricted', scs: 'restricted' });
 let cache;
 let writeQueue = Promise.resolve();
@@ -13,9 +12,11 @@ function normalizeCommand(command = '') {
 
 function normalize(value = {}) {
   const base = defaults();
-  for (const command of supportedCommands) {
-    if (value?.[command] === 'public' || value?.[command] === 'restricted') {
-      base[command] = value[command];
+  for (const [command, mode] of Object.entries(value || {})) {
+    const normalized = normalizeCommand(command);
+    if (/^[a-z0-9][a-z0-9_-]*$/.test(normalized)
+      && (mode === 'public' || mode === 'restricted')) {
+      base[normalized] = mode;
     }
   }
   return base;
@@ -43,19 +44,15 @@ async function save() {
 export async function getCommandPermission(command) {
   const normalized = normalizeCommand(command);
   const permissions = await load();
-  return permissions[normalized] || 'restricted';
+  return permissions[normalized] || 'public';
 }
 
 export async function setCommandPermission(command, mode) {
   const normalized = normalizeCommand(command);
-  if (!supportedCommands.has(normalized)) return false;
+  if (!/^[a-z0-9][a-z0-9_-]*$/.test(normalized)) return false;
   if (!['public', 'restricted'].includes(mode)) return false;
   const permissions = await load();
   permissions[normalized] = mode;
   await save();
   return true;
-}
-
-export function supportedPermissionCommands() {
-  return [...supportedCommands];
 }
