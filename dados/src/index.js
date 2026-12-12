@@ -113,6 +113,17 @@ function ownerPrivateJid() {
 
 const mention = (jid = '') => `@${jid.split('@')[0].split(':')[0]}`;
 
+function getMenuGreeting(message = '') {
+  const name = String(message?.pushName || 'usuário').trim() || 'usuário';
+  const hour = Number(new Intl.DateTimeFormat('pt-BR', {
+    hour: 'numeric',
+    hour12: false,
+    timeZone: 'America/Sao_Paulo'
+  }).format(new Date()));
+  const period = hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
+  return `Olá, *${name}*! ${period}.`;
+}
+
 function unwrapMessage(message = {}) {
   const wrapped = message.ephemeralMessage?.message
     || message.viewOnceMessage?.message
@@ -1161,7 +1172,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'update':
     case 'atualizarbot':
       return runGithubUpdate(sock, message, from, args, prefix);
-    case 'menu': return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'));
+    case 'menu': return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite', getMenuGreeting(message)));
     case 'menugrupo':
     case 'grupomenu': return sendMenuWithMedia(sock, message, from, await groupMenu(prefix));
     case 'moderacao':
@@ -1593,7 +1604,7 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'updateavisosglobal':
       return setGlobalUpdateNotifications(sock, message, from, args, prefix);
     case 'menu':
-      return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite'), findPrivateMenuMedia());
+      return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite', getMenuGreeting(message)), findPrivateMenuMedia());
     case 'moderacao':
     case 'menumod':
       return sendMenuWithMedia(sock, message, from, await moderationMenu(prefix), findPrivateMenuMedia());
