@@ -567,6 +567,32 @@ async function react(sock, from, message, emoji) {
   }
 }
 
+const COMMAND_REACTIONS = new Map([
+  ['menu', '🌸'], ['menugrupo', '📂'], ['grupomenu', '📂'], ['moderacao', '🛡️'], ['menumod', '🛡️'],
+  ['menufig', '🖼️'], ['menusticker', '🖼️'], ['menupremium', '💎'], ['menudono', '👑'],
+  ['menuutilidade', '🧰'], ['configgrupo', '⚙️'], ['config', '⚙️'], ['configuracao', '⚙️'],
+  ['qc', '🎨'], ['sticker', '🎨'], ['st', '🎨'], ['stk', '🎨'], ['s', '🎨'], ['scs', '🎵'], ['play', '🎵'],
+  ['ban', '🚫'], ['banir', '🚫'], ['kick', '🚫'], ['expulsar', '🚫'], ['add', '➕'],
+  ['promover', '👑'], ['promote', '👑'], ['demover', '⬇️'], ['demote', '⬇️'], ['rebaixar', '⬇️'],
+  ['mute', '🔇'], ['mutar', '🔇'], ['desmute', '🔊'], ['desmutar', '🔊'], ['unmute', '🔊'],
+  ['adv', '⚠️'], ['advertir', '⚠️'], ['rmadv', '🗑️'], ['removeradv', '🗑️'],
+  ['addblacklist', '🚫'], ['delblacklist', '🗑️'], ['unblacklist', '✅'], ['addwhitelist', '✅'],
+  ['wladd', '✅'], ['wl.add', '✅'], ['wlremove', '🗑️'], ['wl.remove', '🗑️'], ['removewhitelist', '🗑️'],
+  ['tagall', '📢'], ['marcar', '📢'], ['mark', '📢'], ['hidetag', '📢'], ['totag', '📢'],
+  ['fechar', '🔒'], ['fechargrupo', '🔒'], ['closegp', '🔒'], ['fechargp', '🔒'],
+  ['abrir', '🔓'], ['abrirgrupo', '🔓'], ['opengp', '🔓'], ['abrirgp', '🔓'],
+  ['fotomenu', '🖼️'], ['bannermenu', '🖼️'], ['setbannermenu', '🖼️'], ['prefixo', '⚙️'], ['prefix', '⚙️'],
+  ['setprefix', '⚙️'], ['bemvindo', '👋'], ['welcome', '👋'], ['boasvindas', '👋'], ['bv', '👋'],
+  ['saida', '🚪'], ['exitmsg', '🚪'], ['textsaiu', '🚪'], ['legendasaiu', '🚪'],
+  ['addpremium', '💎'], ['addprem', '💎'], ['delpremium', '🗑️'], ['delprem', '🗑️'],
+  ['addpremiumcmd', '💎'], ['addcmdprem', '💎'], ['delpremiumcmd', '🗑️'], ['delcmdprem', '🗑️'],
+  ['reiniciar', '🔄'], ['restart', '🔄'], ['reboot', '🔄'], ['resetgrupo', '♻️'], ['resetinstalacao', '♻️']
+]);
+
+function reactionForCommand(command) {
+  return COMMAND_REACTIONS.get(normalizeCommand(command));
+}
+
 async function makeSticker(sock, message, from, prefix) {
   await react(sock, from, message, '⏳');
   try {
@@ -1914,6 +1940,8 @@ export default async function ShaniaYanLite(sock, message) {
       return send(sock, from, '🚫 Comandos do dono não podem ser executados quando a mensagem é encaminhada. Envie o comando em uma mensagem normal.');
     }
     if (!(await allowCommand(sock, from, privateSender))) return;
+    const privateReaction = reactionForCommand(privateCommand);
+    if (privateReaction) await react(sock, from, message, privateReaction);
     try {
       await privateCommandHandler(sock, message, from, privateCommand, privateParts, defaultPrefix);
     } catch (error) {
@@ -2000,6 +2028,8 @@ export default async function ShaniaYanLite(sock, message) {
     return;
   }
   if (!(await allowCommand(sock, from, sender))) return;
+  const groupReaction = reactionForCommand(command);
+  if (groupReaction) await react(sock, from, message, groupReaction);
   try {
     await commandHandler(sock, message, metadata, group, from, sender, command, parts, prefix);
   } catch (error) {
