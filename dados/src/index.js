@@ -9,7 +9,7 @@ import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
 import { createStickerMetadata, sendSticker } from './utils/sticker.js';
 import { youtubeV2Module } from './utils/youtube_v2.js';
-import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, configMenu, utilityMenu } from './menus/lite.js';
+import liteMenu, { groupMenu, moderationMenu, stickerMenu, securityMenu, donoMenu, configMenu, utilityMenu } from './menus/lite.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 import {
   addSubowner,
@@ -70,7 +70,7 @@ const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'autorizarsub', 'autorizar-sub', 'removersub', 'remover-sub', 'addsubdono', 'remsubdono', 'listsubdonos', 'listarsubdonos',
   'alterarsenha', 'alterarcodigosub', 'gerarchavesub', 'ajudachavesub', 'tutorialsub',
-  'menuseguranca', 'menuautorizacao', 'menusubowner',
+  'menuseguranca', 'menuautorizacao', 'menusubowner', 'menudono',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -81,6 +81,7 @@ const KNOWN_COMMANDS = new Set([
   'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
   'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
   'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
+  'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'saida', 'exitmsg', 'textsaiu',
   'setregras', 'setprefix', 'setname', 'setdesc', 'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
   'resetinstalacao', 'permissao', 'permissoes'
@@ -1341,10 +1342,14 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
   if (command === 'resetinstalacao') {
     return send(sock, from, '⚠️ O reset da instalação só pode ser iniciado no privado do dono principal.');
   }
+  if (command === 'menudono' && !isOwner(sender)) {
+    return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
+  }
   const adminOnly = new Set([
     'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
     'mute', 'mutar', 'desmute', 'desmutar', 'unmute', 'tagall', 'marcar', 'mark', 'hidetag', 'totag',
     'adv', 'advertir', 'listadv', 'rmadv', 'removeradv', 'onlyadm', 'soadm', 'clean', 'limpar', 'limpardb',
+    'bemvindo', 'welcome', 'boasvindas', 'bv', 'welcomemsg', 'textbv', 'saida', 'exitmsg', 'textsaiu',
     'antilink', 'antilinkgp', 'antiflood', 'antispam', 'antispamcmd',
     'setregras', 'addregra', 'addrule', 'delregra', 'delrule', 'setprefix', 'setname', 'setdesc', 'prefixo',
     'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo',
@@ -1432,6 +1437,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'menuseguranca':
     case 'menuautorizacao':
     case 'menusubowner': return sendMenuWithMedia(sock, message, from, await securityMenu(prefix));
+    case 'menudono': return sendMenuWithMedia(sock, message, from, await donoMenu(prefix));
     case 'menuutilidade': return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix));
     case 'configgrupo': return sendMenuWithMedia(sock, message, from, await configMenu(prefix));
     case 'config':
@@ -1561,6 +1567,41 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       const mentions = entries.map(([jid]) => jid.includes('@') ? jid : `${jid}@s.whatsapp.net`);
       const text = entries.map(([jid, items]) => `${mention(jid)} (${items.length}/3)\n${items.map((item, index) => `  ${index + 1}. ${item.reason}`).join('\n')}`).join('\n\n');
       return send(sock, from, `*Lista de advertências*\n\n${text}`, { mentions });
+    }
+    case 'bemvindo':
+    case 'welcome':
+    case 'boasvindas':
+    case 'bv': {
+      const value = args[0]?.toLowerCase();
+      if (!['on', 'off', '1', '0'].includes(value)) {
+        return send(sock, from, `Boas-vindas: ${group.welcomeEnabled ? 'ativadas' : 'desativadas'}. Use ${prefix}${command} on ou off.`);
+      }
+      const enabled = ['on', '1'].includes(value);
+      await updateGroup(from, { welcomeEnabled: enabled });
+      return send(sock, from, `Mensagens de boas-vindas ${enabled ? 'ativadas' : 'desativadas'}.`);
+    }
+    case 'welcomemsg':
+    case 'textbv': {
+      const text = args.join(' ').trim();
+      if (!text) return send(sock, from, `Use ${prefix}${command} texto. Variáveis: #numerodele#, #nomedogp#, #membros# e #desc#.`);
+      await updateGroup(from, { welcomeText: text });
+      return send(sock, from, 'Texto de boas-vindas atualizado.');
+    }
+    case 'saida': {
+      const value = args[0]?.toLowerCase();
+      if (!['on', 'off', '1', '0'].includes(value)) {
+        return send(sock, from, `Mensagens de saída: ${group.exitEnabled ? 'ativadas' : 'desativadas'}. Use ${prefix}saida on ou off.`);
+      }
+      const enabled = ['on', '1'].includes(value);
+      await updateGroup(from, { exitEnabled: enabled });
+      return send(sock, from, `Mensagens de saída ${enabled ? 'ativadas' : 'desativadas'}.`);
+    }
+    case 'exitmsg':
+    case 'textsaiu': {
+      const text = args.join(' ').trim();
+      if (!text) return send(sock, from, `Use ${prefix}${command} texto. Variáveis: #numerodele#, #nomedogp#, #membros# e #desc#.`);
+      await updateGroup(from, { exitText: text });
+      return send(sock, from, 'Texto de saída atualizado.');
     }
     case 'limpardb': {
       if (!isOwner(sender)) return send(sock, from, 'Apenas o dono pode limpar o banco de dados.');
@@ -1725,6 +1766,9 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'menuautorizacao':
     case 'menusubowner':
       return sendMenuWithMedia(sock, message, from, await securityMenu(prefix), findPrivateMenuMedia());
+    case 'menudono':
+      if (!isOwner(from)) return send(sock, from, '🚫 Este menu é exclusivo do dono principal.');
+      return sendMenuWithMedia(sock, message, from, await donoMenu(prefix), findPrivateMenuMedia());
     case 'menuutilidade':
       return sendMenuWithMedia(sock, message, from, await utilityMenu(prefix), findPrivateMenuMedia());
     case 'configgrupo':
@@ -1767,6 +1811,15 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'addrule':
     case 'delregra':
     case 'delrule':
+    case 'bemvindo':
+    case 'welcome':
+    case 'boasvindas':
+    case 'bv':
+    case 'welcomemsg':
+    case 'textbv':
+    case 'saida':
+    case 'exitmsg':
+    case 'textsaiu':
     case 'tagall':
     case 'marcar':
     case 'mark':

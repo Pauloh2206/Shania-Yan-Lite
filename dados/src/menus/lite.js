@@ -23,6 +23,9 @@ export default async function liteMenu(prefix = '/', botName = 'Shania Yan Lite'
     `🔐 *SEGURANÇA*  ·  *${prefix}menuseguranca*`,
     'Autorização e acesso de subdono',
     '',
+    `👑 *DONO*  ·  *${prefix}menudono*`,
+    'Comandos exclusivos do dono',
+    '',
     `⚙️ *SISTEMA*  ·  *${prefix}configgrupo*`,
     'Configurações, atualização e manutenção',
     '',
@@ -107,7 +110,18 @@ export async function securityMenu(prefix = '/') {
     `🔑 *${prefix}autorizarsub* — iniciar autorização`,
     `🚪 *${prefix}removersub* — remover seu próprio acesso`,
     '',
-    '*GERENCIAMENTO — SOMENTE DONO*',
+    'O gerenciamento exclusivo do dono está em',
+    `_${prefix}menudono_`,
+    '',
+    'A autorização é concluída no privado.',
+    'O código nunca deve ser enviado em grupos.',
+    'Cada solicitação expira em 2 minutos.'
+  ], '_O dono e os subdonos podem iniciar solicitações de acesso._');
+}
+
+export async function donoMenu(prefix = '/') {
+  return categoryMenu('👑', 'DONO', [
+    '*SUBDONOS E PERMISSÕES*',
     `➕ *${prefix}addsubdono @pessoa* — adicionar subdono`,
     `📋 *${prefix}listsubdonos* — listar com numeração`,
     `➖ *${prefix}remsubdono número* — remover pela lista`,
@@ -115,13 +129,16 @@ export async function securityMenu(prefix = '/') {
     `📘 *${prefix}ajudachavesub* — tutorial rápido`,
     `⚙️ *${prefix}permissao play/scs on/off* — liberar ou restringir`,
     '',
-    '*CÓDIGO MESTRE — SOMENTE DONO*',
+    '*MANUTENÇÃO E CONFIGURAÇÃO*',
     `🛠️ *${prefix}alterarsenha* — alterar o código mestre`,
-    '',
-    'A autorização é concluída no privado.',
-    'O código nunca deve ser enviado em grupos.',
-    'Cada solicitação expira em 2 minutos.'
-  ], '_O dono pode usar estes comandos no privado ou em um grupo._');
+    `🧹 *${prefix}limpardb* — remover registros obsoletos`,
+    `🔄 *${prefix}atualizar* — verificar atualização`,
+    `♻️ *${prefix}resetinstalacao* — resetar sem apagar o QR Code`,
+    `🔔 *${prefix}avisoupdateglobal on/off* — avisos globais`,
+    `🌐 *${prefix}prefixo símbolo* — prefixo global`,
+    `🖼️ *${prefix}fotomenu* — alterar banner do menu`,
+    `🔁 *${prefix}reiniciar* — reiniciar o bot`
+  ], '_Comandos disponíveis somente ao dono principal, salvo permissões explicitamente indicadas._');
 }
 
 export async function configMenu(prefix = '/') {
@@ -129,23 +146,18 @@ export async function configMenu(prefix = '/') {
     '*CONSULTA E REGRAS*',
     `📊 *${prefix}config* — ver configurações atuais`,
     `📜 *${prefix}setregras texto*`,
+    `👋 *${prefix}bemvindo on/off* — entrada no grupo (aliases: welcome, bv)`,
+    `📝 *${prefix}welcomemsg texto* — texto de entrada (alias: textbv)`,
+    `🚪 *${prefix}saida on/off* — saída do grupo`,
+    `📝 *${prefix}exitmsg texto* — texto de saída (alias: textsaiu)`,
     `🔣 *${prefix}setprefix símbolo*`,
     `🗣️ *${prefix}prefixo com/sem* — modo de comando`,
     `♻️ *${prefix}resetgrupo*`,
-    `🧹 *${prefix}limpardb* — remover registros de grupos obsoletos (dono)`,
-    '',
-    '*ATUALIZAÇÃO — SOMENTE DONO*',
-    `🔄 *${prefix}atualizar* — verificar`,
-    `✅ *${prefix}atualizar sim* — instalar`,
-    `♻️ *${prefix}resetinstalacao* — resetar sem apagar QR Code`,
     '',
     '*AVISOS DE ATUALIZAÇÃO*',
     `🔔 *${prefix}avisoupdate on/off* — grupo`,
-    `🌐 *${prefix}avisoupdateglobal on/off* — global`,
     '',
-    '*APARÊNCIA — SOMENTE DONO*',
-    `🖼️ *${prefix}fotomenu* — respondendo à mídia`,
-    `🌐 *${prefix}prefixo símbolo* — prefixo global`
+    `👑 Comandos exclusivos: ${prefix}menudono`
   ], '_As configurações de grupo exigem permissão de administrador._');
 }
 

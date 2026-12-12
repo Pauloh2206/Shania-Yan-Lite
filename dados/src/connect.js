@@ -18,6 +18,7 @@ import axios from 'axios';
 import PerformanceOptimizer from './utils/performanceOptimizer.js';
 import RentalExpirationManager from './utils/rentalExpirationManager.js';
 import { getGroup } from './utils/groupStore.js';
+import { handleGroupParticipantsUpdate as handleLiteGroupParticipantsUpdate } from './utils/groupEvents.js';
 import { getVersionStatus, readUpdateState, writeUpdateState } from './utils/version.js';
 
 function terminalTime(value = Date.now()) {
@@ -1415,7 +1416,11 @@ async function createBotSocket(authDir) {
 
         NazunaSock.ev.on('group-participants.update', async (inf) => {
             if (inf?.id) groupMetadataCache.del(inf.id);
-            await handleGroupParticipantsUpdate(NazunaSock, inf);
+            try {
+                await handleLiteGroupParticipantsUpdate(NazunaSock, inf);
+            } catch (error) {
+                console.error(`❌ Erro no evento de participantes: ${error.message}`);
+            }
         });
 
         let messagesListenerAttached = false;
