@@ -17,7 +17,7 @@ function createStickerMetadata({ userName = 'Usuário', botName = 'Shania Yan Li
   const owner = clean(ownerName) || 'Dono';
 
   return {
-    packname: `Número do Bot: ${number}`,
+    packname: `Bot: ${number}`,
     author: `👤 Usuário: ${user}\n🤖 Bot: ${bot}\n👑 Dono: ${owner}`
   };
 }
