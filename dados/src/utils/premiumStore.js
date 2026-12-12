@@ -19,11 +19,15 @@ function normalize(value = {}) {
     const jid = canonicalJid(typeof entry === 'string' ? entry : entry?.jid);
     if (!jid) continue;
     const name = String(typeof entry === 'string' ? '' : entry?.name || '').trim().slice(0, 80);
+    const aliases = [...new Set((Array.isArray(entry?.aliases) ? entry.aliases : [])
+      .map(canonicalJid)
+      .filter((alias) => alias && alias !== jid))];
     const existing = users.find((item) => item.jid === jid);
     if (existing) {
       if (!existing.name && name) existing.name = name;
+      existing.aliases = [...new Set([...existing.aliases, ...aliases])];
     } else {
-      users.push({ jid, name });
+      users.push({ jid, name, aliases });
     }
   }
   const commands = [...new Set([
@@ -62,31 +66,35 @@ export async function getPremiumUsers() {
 export async function isPremiumUser(jids = []) {
   const candidates = (Array.isArray(jids) ? jids : [jids]).map(canonicalJid).filter(Boolean);
   const data = await load();
-  return candidates.some((jid) => data.users.some((entry) => entry.jid === jid));
+  return candidates.some((jid) => data.users.some((entry) => entry.jid === jid || entry.aliases.includes(jid)));
 }
 
-export async function addPremiumUser(jid, name = '') {
+export async function addPremiumUser(jid, name = '', aliases = []) {
   const normalized = canonicalJid(jid);
   if (!normalized) return false;
   const data = await load();
   const cleanName = String(name || '').trim().slice(0, 80);
+  const cleanAliases = [...new Set(aliases.map(canonicalJid).filter((alias) => alias && alias !== normalized))];
   const existing = data.users.find((entry) => entry.jid === normalized);
   if (existing) {
-    if (!cleanName || existing.name === cleanName) return false;
-    existing.name = cleanName;
+    const mergedAliases = [...new Set([...existing.aliases, ...cleanAliases])];
+    if ((!cleanName || existing.name === cleanName) && mergedAliases.length === existing.aliases.length) return false;
+    if (cleanName) existing.name = cleanName;
+    existing.aliases = mergedAliases;
     await save();
     return true;
   }
-  data.users.push({ jid: normalized, name: cleanName });
+  data.users.push({ jid: normalized, name: cleanName, aliases: cleanAliases });
   await save();
   return true;
 }
 
-export async function removePremiumUser(jid) {
+export async function removePremiumUser(jid, aliases = []) {
   const normalized = canonicalJid(jid);
+  const candidates = new Set([normalized, ...aliases.map(canonicalJid)]);
   const data = await load();
   const before = data.users.length;
-  data.users = data.users.filter((entry) => entry.jid !== normalized);
+  data.users = data.users.filter((entry) => ![entry.jid, ...entry.aliases].some((item) => candidates.has(item)));
   if (data.users.length === before) return false;
   await save();
   return true;

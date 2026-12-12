@@ -1064,6 +1064,17 @@ function premiumStorageJid(target, metadata = null) {
   return phone || target;
 }
 
+function premiumParticipantAliases(target, metadata = null) {
+  const targetBase = baseJid(target);
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+    .filter(Boolean)
+    .map(baseJid)
+    .includes(targetBase));
+  return [target, ...(participant ? [participant.id, participant.jid, participant.lid, participant.phoneNumber, participant.phone, participant.number] : [])]
+    .filter(Boolean)
+    .map(normalizePremiumJid);
+}
+
 function premiumNameFromInput(args = [], target = '', metadata = null) {
   const raw = args.join(' ').trim();
   if (raw.includes('|')) return raw.split('|').slice(1).join('|').trim();
@@ -1094,7 +1105,10 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
   if (isOwner(storageTarget) || isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
   const removed = ['delpremium', 'delprem'].includes(command);
   const name = removed ? '' : premiumNameFromInput(args, target, metadata);
-  const changed = removed ? await removePremiumUser(storageTarget) : await addPremiumUser(storageTarget, name);
+  const aliases = premiumParticipantAliases(target, metadata);
+  const changed = removed
+    ? await removePremiumUser(storageTarget, aliases)
+    : await addPremiumUser(storageTarget, name, aliases);
   return send(sock, from, changed ? `${removed ? '✅ Usuário removido do Premium' : '✅ Usuário adicionado ao Premium'}: ${mention(target)}` : `ℹ️ Este usuário ${removed ? 'não está cadastrado como Premium' : 'já é Premium'}.`, { mentions: [target] });
 }
 
