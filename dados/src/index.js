@@ -1099,11 +1099,19 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
     const users = await getPremiumUsers();
     return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((entry, i) => `${i + 1}. ${entry.name || 'Sem nome'}\n   📱 ${formatPremiumJid(entry.jid)}`)].join('\n\n') : 'ℹ️ Não há usuários Premium cadastrados.');
   }
+  const removed = ['delpremium', 'delprem'].includes(command);
+  if (removed && !from.endsWith('@g.us') && /^\d{1,3}$/.test(String(args[0] || ''))) {
+    const users = await getPremiumUsers();
+    const index = Number(args[0]);
+    const selected = users[index - 1];
+    if (!selected) return send(sock, from, users.length ? `⚠️ Não existe usuário Premium na posição ${index}. Use ${prefix}listpremium para consultar a lista.` : 'ℹ️ Não há usuários Premium cadastrados.');
+    await removePremiumUser(selected.jid, selected.aliases);
+    return send(sock, from, `✅ Usuário Premium removido da posição ${index}: ${selected.name || 'Sem nome'}\n📱 ${formatPremiumJid(selected.jid)}`);
+  }
   const target = targetFromMessage(message, args);
   if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
   const storageTarget = premiumStorageJid(target, metadata);
   if (isOwner(storageTarget) || isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
-  const removed = ['delpremium', 'delprem'].includes(command);
   const name = removed ? '' : premiumNameFromInput(args, target, metadata);
   const aliases = premiumParticipantAliases(target, metadata);
   const changed = removed

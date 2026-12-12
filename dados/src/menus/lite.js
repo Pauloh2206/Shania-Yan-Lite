@@ -150,7 +150,7 @@ export async function premiumMenu(prefix = '/', owner = false) {
     '',
     '_Usuários Premium podem executar os comandos acima._'
   ];
-  if (owner) lines.push('', '*GERENCIAMENTO — DONO*', `➕ *${prefix}addpremium @pessoa*`, `➖ *${prefix}delpremium @pessoa*`, `📋 *${prefix}listpremium*`, `➕ *${prefix}addpremiumcmd comando*`, `➖ *${prefix}delpremiumcmd comando*`, `📋 *${prefix}listpremiumcmd*`);
+  if (owner) lines.push('', '*GERENCIAMENTO — DONO*', `➕ *${prefix}addpremium @pessoa*`, `➖ *${prefix}delpremium @pessoa ou número da lista*`, `📋 *${prefix}listpremium*`, `➕ *${prefix}addpremiumcmd comando*`, `➖ *${prefix}delpremiumcmd comando*`, `📋 *${prefix}listpremiumcmd*`);
   return categoryMenu('💎', 'PREMIUM', lines, `_${prefix}menu para voltar_`);
 }
 
