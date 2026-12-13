@@ -773,6 +773,14 @@ async function makeAudioSticker(sock, message, from) {
     if (sourceBuffer.length > 50 * 1024 * 1024) throw new Error('Use um vídeo de até 50 MB.');
     await fs.writeFile(input, sourceBuffer);
 
+    const sourceDuration = Number(await run('ffprobe', [
+      '-v', 'error', '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1', input
+    ], 20000));
+    if (!Number.isFinite(sourceDuration) || sourceDuration <= 0) throw new Error('Não foi possível identificar a duração do vídeo.');
+    const clipDuration = Math.min(10, sourceDuration);
+    console.log(`[SCS] Duração detectada: ${sourceDuration.toFixed(3)}s; duração usada: ${clipDuration.toFixed(3)}s.`);
+
     const audioTrack = await run('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'default=noprint_wrappers=1:nokey=1', input], 20000);
     if (!audioTrack) throw new Error('O vídeo não tem faixa de áudio. Use um vídeo com som.');
 
@@ -789,7 +797,8 @@ async function makeAudioSticker(sock, message, from) {
     ];
     let selected = null;
     for (const profile of profiles) {
-      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(profile.duration), '-vf', `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`, '-an', '-c:v', webpEncoder, '-loop', '0', '-q:v', String(profile.quality), '-compression_level', '4', '-threads', '1', sticker]);
+      const outputDuration = Math.min(profile.duration, clipDuration);
+      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(outputDuration), '-vf', `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=increase,crop=512:512`, '-an', '-c:v', webpEncoder, '-loop', '0', '-q:v', String(profile.quality), '-compression_level', '4', '-threads', '1', sticker]);
       if ((await fs.stat(sticker)).size <= 990000) { selected = profile; break; }
     }
     if (!selected) throw new Error('Não consegui reduzir a figurinha para menos de 1 MB.');
@@ -815,7 +824,7 @@ async function makeAudioSticker(sock, message, from) {
     const stickerBuffer = await image.save(null);
     if (stickerBuffer.length > 1000000) throw new Error('Os metadados fizeram a figurinha passar de 1 MB.');
 
-    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(selected.duration), '-vn', '-map', '0:a:0', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'audio', '-threads', '1', '-f', 'ogg', audio]);
+    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-t', String(Math.min(selected.duration, clipDuration)), '-vn', '-map', '0:a:0', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', '-application', 'audio', '-threads', '1', '-f', 'ogg', audio]);
     const upload = { upload: sock.waUploadToServer, userJid, mediaUploadTimeoutMs: 120000 };
     const stickerPrepared = await generateWAMessage(from, { sticker: stickerBuffer, mimetype: 'image/webp', isAnimated: true }, upload);
     const audioPrepared = await generateWAMessage(from, { audio: await fs.readFile(audio), mimetype: 'audio/ogg; codecs=opus', ptt: true }, upload);
