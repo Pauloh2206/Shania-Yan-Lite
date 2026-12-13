@@ -3,6 +3,7 @@
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
+import { createServer } from 'http';
 import { spawn, execSync } from 'child_process';
 import readline from 'readline/promises';
 import os from 'os';
@@ -42,7 +43,18 @@ const getVersion = () => {
 
 let botProcess = null;
 let patchRetryTimer = null;
+let healthServer = null;
 const version = getVersion();
+
+function startRenderHealthServer() {
+  const port = Number.parseInt(process.env.PORT || '10000', 10) || 10000;
+  healthServer = createServer((request, response) => {
+    response.writeHead(request.url === '/health' ? 200 : 200, { 'content-type': 'text/plain; charset=utf-8' });
+    response.end(request.url === '/health' ? 'ok\n' : 'Shania Yan Lite\n');
+  });
+  healthServer.on('error', (error) => aviso(`❌ Servidor de saúde não iniciou: ${error.message}`));
+  healthServer.listen(port, '0.0.0.0', () => info(`🌐 Servidor de saúde ouvindo na porta ${port}.`));
+}
 
 async function setupTermuxAutostart() {
   if (!isTermux) {
@@ -113,6 +125,7 @@ function setupGracefulShutdown() {
       botProcess.kill();
     }
     if (patchRetryTimer) clearTimeout(patchRetryTimer);
+    if (healthServer) healthServer.close();
     process.exit(0);
   };
 
@@ -324,6 +337,7 @@ async function promptConnectionMethod() {
 async function main() {
   try {
     setupGracefulShutdown();
+    startRenderHealthServer();
     await displayHeader();
     await checkPrerequisites();
     await setupTermuxAutostart();

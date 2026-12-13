@@ -1,0 +1,11 @@
+node_modules
+.git
+.gitignore
+.env
+npm-debug.log*
+dados/database
+dados/logs
+dados/src/config.json
+logs
+temp
+cache
