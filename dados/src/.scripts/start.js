@@ -3,13 +3,11 @@
 import fs from 'fs/promises';
 import fsSync from 'fs';
 import path from 'path';
-import { createServer } from 'http';
 import { spawn, execSync } from 'child_process';
 import readline from 'readline/promises';
 import os from 'os';
 
 const CONFIG_PATH = path.join(process.cwd(), 'dados', 'src', 'config.json');
-const RENDER_SECRET_CONFIG_PATH = '/etc/secrets/config.json';
 const NODE_MODULES_PATH = path.join(process.cwd(), 'node_modules');
 const QR_CODE_DIR = path.join(process.cwd(), 'dados', 'database', 'qr-code');
 const AUTH_CREDS_FILE = path.join(QR_CODE_DIR, 'creds.json');
@@ -44,18 +42,7 @@ const getVersion = () => {
 
 let botProcess = null;
 let patchRetryTimer = null;
-let healthServer = null;
 const version = getVersion();
-
-function startRenderHealthServer() {
-  const port = Number.parseInt(process.env.PORT || '10000', 10) || 10000;
-  healthServer = createServer((request, response) => {
-    response.writeHead(request.url === '/health' ? 200 : 200, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end(request.url === '/health' ? 'ok\n' : 'Shania Yan Lite\n');
-  });
-  healthServer.on('error', (error) => aviso(`❌ Servidor de saúde não iniciou: ${error.message}`));
-  healthServer.listen(port, '0.0.0.0', () => info(`🌐 Servidor de saúde ouvindo na porta ${port}.`));
-}
 
 async function setupTermuxAutostart() {
   if (!isTermux) {
@@ -126,7 +113,6 @@ function setupGracefulShutdown() {
       botProcess.kill();
     }
     if (patchRetryTimer) clearTimeout(patchRetryTimer);
-    if (healthServer) healthServer.close();
     process.exit(0);
   };
 
@@ -158,12 +144,6 @@ async function displayHeader() {
 }
 
 async function checkPrerequisites() {
-  if (!fsSync.existsSync(CONFIG_PATH) && fsSync.existsSync(RENDER_SECRET_CONFIG_PATH)) {
-    await fs.mkdir(path.dirname(CONFIG_PATH), { recursive: true });
-    await fs.copyFile(RENDER_SECRET_CONFIG_PATH, CONFIG_PATH);
-    mensagem('🔐 Configuração carregada do Secret File do Render.');
-  }
-
   if (!fsSync.existsSync(CONFIG_PATH)) {
     aviso('⚠️ Arquivo de configuração (config.json) não encontrado! Iniciando configuração automática...');
     try {
@@ -344,7 +324,6 @@ async function promptConnectionMethod() {
 async function main() {
   try {
     setupGracefulShutdown();
-    startRenderHealthServer();
     await displayHeader();
     await checkPrerequisites();
     await setupTermuxAutostart();
