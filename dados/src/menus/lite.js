@@ -130,7 +130,6 @@ export async function donoMenu(prefix = '/') {
     `🔔 *${prefix}avisoupdateglobal on/off* — avisos globais`,
     `🌐 *${prefix}prefixo símbolo* — prefixo global`,
     `🖼️ *${prefix}fotomenu* — alterar banner do menu`,
-    `📇 *${prefix}dono* — dados e número do dono (aliases: infodono, donoinfo)`,
     `🔁 *${prefix}reiniciar* — reiniciar o bot`,
     '',
     `💎 *${prefix}menupremium* — gerenciar usuários e comandos Premium`

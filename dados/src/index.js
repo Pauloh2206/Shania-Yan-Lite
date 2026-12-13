@@ -53,7 +53,7 @@ function getOwnerConfig() {
 }
 const KNOWN_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
-  'menudono', 'dono', 'infodono', 'donoinfo', 'menupremium', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
+  'menudono', 'menupremium', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
@@ -349,20 +349,6 @@ async function runPing(sock, message, from, metadata = null) {
     '│ ✅ Status: *online*',
     '╰━━━━━━━━━━━━━━━━━━━━╯'
   ].join('\n'), { quoted: message });
-}
-
-async function sendOwnerDetails(sock, message, from) {
-  const ownerConfig = getOwnerConfig();
-  const name = String(ownerConfig.nomedono || '').trim() || 'Dono principal';
-  const number = String(ownerConfig.numerodono || '').replace(/\D/g, '');
-  const displayNumber = number ? `+${number}` : 'Não configurado';
-  const text = [
-    '🌸 *DADOS DO DONO*',
-    '',
-    `👤 Nome: *${name}*`,
-    `📱 Número: *${displayNumber}*`
-  ].join('\n');
-  return send(sock, from, text, { quoted: message });
 }
 
 async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
@@ -1358,10 +1344,6 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'update':
     case 'atualizarbot':
       return runGithubUpdate(sock, message, from, args, prefix);
-    case 'dono':
-    case 'infodono':
-    case 'donoinfo':
-      return sendOwnerDetails(sock, message, from);
     case 'menu': return sendMenuWithMedia(sock, message, from, await liteMenu(prefix, config.nomebot || 'Shania Yan Lite', getMenuGreeting(message)));
     case 'menugrupo':
     case 'grupomenu': return sendMenuWithMedia(sock, message, from, await groupMenu(prefix));
@@ -1770,10 +1752,6 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
     case 'update':
     case 'atualizarbot':
       return runGithubUpdate(sock, message, from, args, prefix);
-    case 'dono':
-    case 'infodono':
-    case 'donoinfo':
-      return sendOwnerDetails(sock, message, from);
     case 'avisoupdateglobal':
     case 'atualizacaoglobal':
     case 'notificacaoatualizacaoglobal':
