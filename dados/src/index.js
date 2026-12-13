@@ -369,9 +369,11 @@ async function sendOwnerDetails(sock, message, from) {
   const vcard = [
     'BEGIN:VCARD',
     'VERSION:3.0',
+    `N:${safeName};;;;`,
     `FN:${safeName}`,
-    'ORG:Shania Yan Lite;',
-    `TEL;type=CELL;type=VOICE;waid=${number}:+${number}`,
+    'ORG:Shania Yan Lite',
+    `item1.TEL;waid=${number}:+${number}`,
+    'item1.X-ABLabel:Celular',
     'END:VCARD'
   ].join('\n');
   try {
