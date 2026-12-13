@@ -9,6 +9,7 @@ import readline from 'readline/promises';
 import os from 'os';
 
 const CONFIG_PATH = path.join(process.cwd(), 'dados', 'src', 'config.json');
+const RENDER_SECRET_CONFIG_PATH = '/etc/secrets/config.json';
 const NODE_MODULES_PATH = path.join(process.cwd(), 'node_modules');
 const QR_CODE_DIR = path.join(process.cwd(), 'dados', 'database', 'qr-code');
 const AUTH_CREDS_FILE = path.join(QR_CODE_DIR, 'creds.json');
@@ -157,6 +158,12 @@ async function displayHeader() {
 }
 
 async function checkPrerequisites() {
+  if (!fsSync.existsSync(CONFIG_PATH) && fsSync.existsSync(RENDER_SECRET_CONFIG_PATH)) {
+    await fs.mkdir(path.dirname(CONFIG_PATH), { recursive: true });
+    await fs.copyFile(RENDER_SECRET_CONFIG_PATH, CONFIG_PATH);
+    mensagem('🔐 Configuração carregada do Secret File do Render.');
+  }
+
   if (!fsSync.existsSync(CONFIG_PATH)) {
     aviso('⚠️ Arquivo de configuração (config.json) não encontrado! Iniciando configuração automática...');
     try {
