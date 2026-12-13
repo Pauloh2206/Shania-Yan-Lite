@@ -362,30 +362,7 @@ async function sendOwnerDetails(sock, message, from) {
     `👤 Nome: *${name}*`,
     `📱 Número: *${displayNumber}*`
   ].join('\n');
-  await send(sock, from, text, { quoted: message });
-  if (!/^\d{10,15}$/.test(number)) return;
-
-  const safeName = name.replace(/[\r\n;]/g, ' ').trim() || 'Dono principal';
-  const vcard = [
-    'BEGIN:VCARD',
-    'VERSION:3.0',
-    `N:${safeName};;;;`,
-    `FN:${safeName}`,
-    'ORG:Shania Yan Lite',
-    `item1.TEL;waid=${number}:+${number}`,
-    'item1.X-ABLabel:Celular',
-    'END:VCARD'
-  ].join('\n');
-  try {
-    await sock.sendMessage(from, {
-      contacts: {
-        displayName: safeName,
-        contacts: [{ displayName: safeName, vcard }]
-      }
-    }, { quoted: message });
-  } catch (error) {
-    console.warn(`[DONO] Não foi possível enviar o cartão de contato: ${error.message}`);
-  }
+  return send(sock, from, text, { quoted: message });
 }
 
 async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
