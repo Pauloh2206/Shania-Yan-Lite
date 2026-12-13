@@ -394,7 +394,7 @@ async function getMediaBuffer(media, type) {
 
 const MENU_MEDIA_DIR = path.join(process.cwd(), 'dados', 'midias');
 const MENU_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
-const PRIVATE_MENU_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'private-menu.gif');
+const PRIVATE_MENU_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'private-menu.mp4');
 const GROUP_EVENT_MEDIA_DIR = path.join(process.cwd(), 'dados', 'database', 'group-event-media');
 const GROUP_EVENT_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
 
@@ -437,7 +437,7 @@ function findMenuMedia() {
 
 function findPrivateMenuMedia() {
   return fsSync.existsSync(PRIVATE_MENU_MEDIA_PATH)
-    ? { path: PRIVATE_MENU_MEDIA_PATH, extension: 'gif' }
+    ? { path: PRIVATE_MENU_MEDIA_PATH, extension: 'mp4' }
     : null;
 }
 
