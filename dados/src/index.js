@@ -1221,6 +1221,13 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
     await removePremiumUser(selected.jid, selected.aliases);
     return send(sock, from, `✅ Usuário Premium removido da posição ${index}: ${selected.name || 'Sem nome'}\n📱 ${formatPremiumEntry(selected)}`);
   }
+  if (removed && ['all', 'todos', 'todas'].includes(String(args[0] || '').trim().toLowerCase())) {
+    const { removeAllPremiumUsers } = await import('./utils/premiumStore.js');
+    const removedCount = await removeAllPremiumUsers();
+    return send(sock, from, removedCount
+      ? `✅ Todos os usuários Premium foram removidos.\n👥 Total removido: ${removedCount}`
+      : 'ℹ️ Não há usuários Premium cadastrados para remover.');
+  }
   const target = targetFromMessage(message, args);
   if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
   const storageTarget = premiumStorageJid(target, metadata);

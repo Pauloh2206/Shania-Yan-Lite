@@ -103,6 +103,15 @@ export async function removePremiumUser(jid, aliases = []) {
   return true;
 }
 
+export async function removeAllPremiumUsers() {
+  const data = await load();
+  const removed = data.users.length;
+  if (!removed) return 0;
+  data.users = [];
+  await save();
+  return removed;
+}
+
 export async function getPremiumCommands() {
   return [...(await load()).commands];
 }
