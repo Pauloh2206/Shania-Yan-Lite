@@ -963,7 +963,7 @@ async function makePlay2(sock, message, from, query) {
     const lines = ['🎧 *ESCOLHA UMA VERSÃO*', '', ...results.flatMap((video, index) => [
       `${index + 1}. ${String(video.title || 'Sem título').replace(/\s+/g, ' ').trim()}`,
       `   👤 ${video.author?.name || 'YouTube'} · ⏱️ ${video.timestamp || 'duração desconhecida'}`
-    ]), '', '↳ Responda esta mensagem com 1, 2 ou 3.', '⏳ Você tem 1 minuto para escolher.'];
+    ]), '', '↳ Envie 1, 2 ou 3 (responder à lista é opcional).', '⏳ Você tem 1 minuto para escolher.'];
     const prompt = await send(sock, from, lines.join('\n'), { quoted: message });
     const promptId = prompt?.key?.id;
     if (!promptId) return;
@@ -1001,9 +1001,7 @@ async function handlePlay2Choice(sock, message, from, body, sender) {
     return true;
   }
   const requesterJids = play2RequesterJids(message, sender || from);
-  if (!play2JidsMatch(requesterJids, pending.requesterJids)
-    || quotedId !== pending.promptId
-    || pending.processing) {
+  if (!play2JidsMatch(requesterJids, pending.requesterJids) || pending.processing) {
     await react(sock, from, message, '❌');
     return true;
   }
@@ -1023,6 +1021,12 @@ async function handlePlay2Choice(sock, message, from, body, sender) {
     const result = await youtubeV2Module.download(selected.url, selected.title);
     if (!result.ok) throw new Error(result.msg);
     const covered = await addPlay2Cover(result.buffer, selected.title || 'audio');
+    if (covered.thumbnail) {
+      await sock.sendMessage(from, {
+        image: covered.thumbnail,
+        mimetype: 'image/jpeg'
+      }, { quoted: message });
+    }
     await sock.sendMessage(from, {
       audio: covered.buffer,
       mimetype: 'audio/mpeg',
