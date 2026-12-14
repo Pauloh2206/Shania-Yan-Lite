@@ -22,7 +22,6 @@ try {
 
 const recentMessages = new Map();
 const pendingConfirmations = new Map();
-const pendingPlay2 = new Map();
 const commandActivity = new Map();
 const OWNER_NOTICE_COOLDOWN = 10 * 60 * 1000;
 let updateProcess = null;
@@ -53,7 +52,7 @@ function getOwnerConfig() {
   return ownerConfigCache || config;
 }
 const KNOWN_COMMANDS = new Set([
-  'reiniciar', 'restart', 'reboot', 'play', 'play2', 'fotomenu', 'bannermenu', 'setbannermenu',
+  'reiniciar', 'restart', 'reboot', 'play', 'fotomenu', 'bannermenu', 'setbannermenu',
   'menudono', 'menupremium', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'prefixo', 'prefix', 'avisoupdate', 'atualizacaogrupo', 'notificacaoatualizacao',
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
@@ -169,17 +168,6 @@ function isForwardedMessage(message) {
 function quotedParticipant(message) {
   const content = unwrapMessage(message?.message || {});
   return content.extendedTextMessage?.contextInfo?.participant || null;
-}
-
-function quotedStanzaId(message) {
-  const content = unwrapMessage(message?.message || {});
-  const contextInfo = content.extendedTextMessage?.contextInfo
-    || content.imageMessage?.contextInfo
-    || content.videoMessage?.contextInfo
-    || content.audioMessage?.contextInfo
-    || content.documentMessage?.contextInfo
-    || {};
-  return contextInfo.stanzaId || null;
 }
 
 function adminList(metadata) {
@@ -581,7 +569,7 @@ async function react(sock, from, message, emoji) {
 
 const COMMAND_REACTIONS = new Map([
   ['menu', '🌸'],
-  ['qc', '🎨'], ['sticker', '🎨'], ['st', '🎨'], ['stk', '🎨'], ['s', '🎨'], ['scs', '🎵'], ['play', '🎵'], ['play2', '🎵'],
+  ['qc', '🎨'], ['sticker', '🎨'], ['st', '🎨'], ['stk', '🎨'], ['s', '🎨'], ['scs', '🎵'], ['play', '🎵'],
   ['ban', '🚫'], ['banir', '🚫'], ['kick', '🚫'], ['expulsar', '🚫'], ['add', '➕'],
   ['promover', '👑'], ['promote', '👑'], ['demover', '⬇️'], ['demote', '⬇️'], ['rebaixar', '⬇️'],
   ['mute', '🔇'], ['mutar', '🔇'], ['desmute', '🔊'], ['desmutar', '🔊'], ['unmute', '🔊'],
@@ -878,168 +866,6 @@ async function makePlay(sock, message, from, query) {
     await react(sock, from, message, '❌');
     return send(sock, from, `❌ Erro ao processar o Play: ${error.message}`);
   }
-}
-
-const play2BannerPath = path.join(process.cwd(), 'dados', 'assets', 'play2-banner.png');
-
-function runPlay2Process(bin, args, timeoutMs = 90_000) {
-  return new Promise((resolve, reject) => {
-    let stderr = '';
-    let timedOut = false;
-    const child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill('SIGKILL');
-    }, timeoutMs);
-    child.stderr.on('data', chunk => {
-      if (stderr.length < 8000) stderr += chunk.toString();
-    });
-    child.once('error', error => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.once('close', code => {
-      clearTimeout(timer);
-      if (timedOut) return reject(new Error(`${bin} excedeu o limite de tempo`));
-      if (code !== 0) return reject(new Error(`${bin} encerrou com código ${code}: ${stderr.slice(-1000)}`));
-      resolve();
-    });
-  });
-}
-
-function play2RequesterJids(message, from) {
-  const fallback = from?.endsWith('@g.us') ? null : from;
-  return [...new Set([message.key?.participant, message.key?.participantAlt, fallback]
-    .map(canonicalJid)
-    .filter(Boolean))];
-}
-
-function play2JidsMatch(left = [], right = []) {
-  return left.some(candidate => right.includes(candidate));
-}
-
-function clearPendingPlay2(pending) {
-  if (pending?.timer) clearTimeout(pending.timer);
-  if (pending?.key) pendingPlay2.delete(pending.key);
-}
-
-async function addPlay2Cover(audioBuffer, title) {
-  if (!fsSync.existsSync(play2BannerPath)) return { buffer: audioBuffer, thumbnail: null };
-  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'shania-play2-'));
-  const input = path.join(tempDir, 'audio.mp3');
-  const cover = path.join(tempDir, 'cover.jpg');
-  const output = path.join(tempDir, 'audio-cover.mp3');
-  try {
-    await fs.writeFile(input, audioBuffer);
-    await runPlay2Process('ffmpeg', [
-      '-hide_banner', '-loglevel', 'error', '-y', '-i', play2BannerPath,
-      '-vf', 'scale=640:360:force_original_aspect_ratio=decrease',
-      '-q:v', '3', cover
-    ], 30_000);
-    await runPlay2Process('ffmpeg', [
-      '-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-i', cover,
-      '-map', '0:a:0', '-map', '1:v:0', '-c:a', 'copy', '-c:v', 'mjpeg',
-      '-id3v2_version', '3', '-metadata', `title=${title}`,
-      '-metadata:s:v', 'title=Album cover', '-metadata:s:v', 'comment=Cover (Front)',
-      '-disposition:v:0', 'attached_pic', output
-    ], 90_000);
-    return { buffer: await fs.readFile(output), thumbnail: await fs.readFile(cover) };
-  } finally {
-    await fs.rm(tempDir, { recursive: true, force: true });
-  }
-}
-
-async function makePlay2(sock, message, from, query) {
-  if (!query?.trim()) return send(sock, from, '🎧 *PLAY2*\n\nDigite o nome da música ou um link do YouTube.');
-  const yts = (await import('yt-search')).default;
-  try {
-    await react(sock, from, message, '🔍');
-    const search = await yts(query.trim());
-    const results = (search.videos || []).filter(video => video?.url).slice(0, 3);
-    if (!results.length) {
-      await react(sock, from, message, '❌');
-      return send(sock, from, '❌ Não encontrei resultados para essa busca.');
-    }
-    const lines = ['🎧 *ESCOLHA UMA VERSÃO*', '', ...results.flatMap((video, index) => [
-      `${index + 1}. ${String(video.title || 'Sem título').replace(/\s+/g, ' ').trim()}`,
-      `   👤 ${video.author?.name || 'YouTube'} · ⏱️ ${video.timestamp || 'duração desconhecida'}`
-    ]), '', '↳ Envie 1, 2 ou 3 (responder à lista é opcional).', '⏳ Você tem 1 minuto para escolher.'];
-    const prompt = await send(sock, from, lines.join('\n'), { quoted: message });
-    const promptId = prompt?.key?.id;
-    if (!promptId) return;
-    const key = `${from}|${promptId}`;
-    const pending = {
-      key,
-      from,
-      promptId,
-      requesterJids: play2RequesterJids(message, from),
-      results,
-      expiresAt: Date.now() + 60_000,
-      timer: null,
-      processing: false
-    };
-    pending.timer = setTimeout(() => pendingPlay2.delete(key), 60_000);
-    pending.timer.unref?.();
-    pendingPlay2.set(key, pending);
-  } catch (error) {
-    console.error('Erro na busca do Play2:', error);
-    await react(sock, from, message, '❌');
-    return send(sock, from, `❌ Erro ao pesquisar no YouTube: ${error.message}`);
-  }
-}
-
-async function handlePlay2Choice(sock, message, from, body, sender) {
-  if (!/^\d+$/.test(body)) return false;
-  const now = Date.now();
-  const quotedId = quotedStanzaId(message);
-  const pending = quotedId
-    ? pendingPlay2.get(`${from}|${quotedId}`)
-    : [...pendingPlay2.values()].filter(item => item.from === from && item.expiresAt > now).sort((a, b) => b.expiresAt - a.expiresAt)[0];
-  if (!pending) return false;
-  if (pending.expiresAt <= now) {
-    clearPendingPlay2(pending);
-    return true;
-  }
-  const requesterJids = play2RequesterJids(message, sender || from);
-  if (!play2JidsMatch(requesterJids, pending.requesterJids) || pending.processing) {
-    await react(sock, from, message, '❌');
-    return true;
-  }
-  const index = Number(body) - 1;
-  if (!Number.isInteger(index) || !pending.results[index]) {
-    await react(sock, from, message, '❌');
-    return true;
-  }
-  pending.processing = true;
-  clearPendingPlay2(pending);
-  try {
-    await sock.sendMessage(from, { delete: { remoteJid: from, fromMe: true, id: pending.promptId } });
-  } catch {}
-  await react(sock, from, message, '📥');
-  const selected = pending.results[index];
-  try {
-    const result = await youtubeV2Module.download(selected.url, selected.title);
-    if (!result.ok) throw new Error(result.msg);
-    const covered = await addPlay2Cover(result.buffer, selected.title || 'audio');
-    if (covered.thumbnail) {
-      await sock.sendMessage(from, {
-        image: covered.thumbnail,
-        mimetype: 'image/jpeg'
-      }, { quoted: message });
-    }
-    await sock.sendMessage(from, {
-      audio: covered.buffer,
-      mimetype: 'audio/mpeg',
-      fileName: `${selected.title || 'audio'}.mp3`,
-      ...(covered.thumbnail ? { jpegThumbnail: covered.thumbnail } : {})
-    }, { quoted: message });
-    await react(sock, from, message, '✅');
-  } catch (error) {
-    console.error('Erro no Play2:', error);
-    await react(sock, from, message, '❌');
-    await send(sock, from, `❌ Não foi possível baixar o áudio: ${error.message}`);
-  }
-  return true;
 }
 
 async function runGithubUpdate(sock, message, from, args, prefix) {
@@ -1500,8 +1326,6 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
-    case 'play2':
-      return makePlay2(sock, message, from, args.join(' '));
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
@@ -1929,8 +1753,6 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
-    case 'play2':
-      return makePlay2(sock, message, from, args.join(' '));
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
@@ -2131,7 +1953,6 @@ export default async function ShaniaYanLite(sock, message) {
   const defaultPrefix = config.prefixo || '/';
   if (!from?.endsWith('@g.us')) {
     const privateSender = message.key?.participant || from;
-    if (await handlePlay2Choice(sock, message, from, body, privateSender)) return;
     const privateWithoutPrefix = config.prefixMode === 'sem' && !body.startsWith(defaultPrefix);
     if (!body.startsWith(defaultPrefix) && !privateWithoutPrefix) return;
     const privateParts = (privateWithoutPrefix ? body : body.slice(defaultPrefix.length)).trim().split(/\s+/);
@@ -2216,7 +2037,6 @@ export default async function ShaniaYanLite(sock, message) {
     return;
   }
 
-  if (await handlePlay2Choice(sock, message, from, body, sender)) return;
 
   const prefix = group.prefix || config.prefixo || '/';
   const groupWithoutPrefix = group.prefixMode === 'sem' && !body.startsWith(prefix);

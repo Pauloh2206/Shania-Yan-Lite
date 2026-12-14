@@ -200,7 +200,6 @@ export async function utilityMenu(prefix = '/') {
     '*FERRAMENTAS RÁPIDAS*',
     `🏓 *${prefix}ping* — status do bot`,
     `🎵 *${prefix}play música* — áudio do YouTube (Premium)`,
-    `🎧 *${prefix}play2 música* — escolhe a versão antes de baixar (Premium)`,
     '',
     '*Play e SCS são comandos Premium configuráveis pelo dono.*'
   ], `_${prefix}menu para voltar_`);

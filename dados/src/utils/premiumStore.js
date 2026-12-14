@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const filePath = path.join(process.cwd(), 'dados', 'database', 'premium.json');
-const defaultCommands = ['play', 'play2', 'scs', 'sticker', 'toimg', 'rename'];
+const defaultCommands = ['play', 'scs', 'sticker', 'toimg', 'rename'];
 let cache;
 let writeQueue = Promise.resolve();
 
