@@ -144,12 +144,22 @@ export async function premiumMenu(prefix = '/', owner = false) {
     commands = await getPremiumCommands();
     users = await getPremiumUsers();
   } catch {}
+  const formatUserNumber = (entry) => {
+    const identifiers = [entry?.jid, ...(Array.isArray(entry?.aliases) ? entry.aliases : [])].filter(Boolean);
+    const phone = identifiers
+      .map((jid) => String(jid).trim().toLowerCase().replace(/:\d+(?=@)/, ''))
+      .find((jid) => /@(s\.whatsapp\.net|c\.us)$/.test(jid));
+    if (phone) return phone.replace(/@(s\.whatsapp\.net|c\.us)$/, '');
+    return String(entry?.jid || '').toLowerCase().endsWith('@lid')
+      ? 'Número não disponível (LID)'
+      : String(entry?.jid || 'Não disponível');
+  };
   const lines = [
     '*COMANDOS PREMIUM*',
     ...(commands.length ? commands.map((command) => `💎 *${prefix}${command}*`) : ['Nenhum comando Premium cadastrado.']),
     '',
     `*USUÁRIOS PREMIUM* — ${users.length}`,
-    ...(owner && users.length ? users.map((entry, index) => `${index + 1}. ${entry.name || 'Sem nome'}\n│    📱 ${entry.jid.endsWith('@lid') ? 'Número não disponível (LID)' : entry.jid.replace(/@(s\.whatsapp\.net|c\.us)$/, '')}`) : []),
+    ...(owner && users.length ? users.map((entry, index) => `${index + 1}. ${entry.name || 'Sem nome'}\n│    📱 ${formatUserNumber(entry)}`) : []),
     '',
     '_Usuários Premium podem executar os comandos acima._'
   ];

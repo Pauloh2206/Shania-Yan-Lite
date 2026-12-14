@@ -1155,14 +1155,22 @@ function formatPremiumJid(jid = '') {
   return normalized.endsWith('@lid') ? 'Número não disponível (LID)' : normalized;
 }
 
+function formatPremiumEntry(entry = {}) {
+  const identifiers = [entry.jid, ...(Array.isArray(entry.aliases) ? entry.aliases : [])].filter(Boolean);
+  const phone = identifiers
+    .map(normalizePremiumJid)
+    .find((jid) => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@c.us'));
+  return formatPremiumJid(phone || entry.jid);
+}
+
 function premiumStorageJid(target, metadata = null) {
   const targetBase = baseJid(target);
-  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid, entry.participantAlt]
     .filter(Boolean)
     .map(baseJid)
     .includes(targetBase));
   if (!participant) return target;
-  const phone = [participant.phoneNumber, participant.phone, participant.number, participant.id, participant.jid, participant.lid]
+  const phone = [participant.phoneNumber, participant.phone, participant.number, participant.participantAlt, participant.id, participant.jid, participant.lid]
     .filter(Boolean)
     .map(normalizePremiumJid)
     .find((jid) => jid.endsWith('@s.whatsapp.net') || jid.endsWith('@c.us'));
@@ -1171,11 +1179,11 @@ function premiumStorageJid(target, metadata = null) {
 
 function premiumParticipantAliases(target, metadata = null) {
   const targetBase = baseJid(target);
-  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid]
+  const participant = metadata?.participants?.find((entry) => [entry.id, entry.jid, entry.lid, entry.participantAlt]
     .filter(Boolean)
     .map(baseJid)
     .includes(targetBase));
-  return [target, ...(participant ? [participant.id, participant.jid, participant.lid, participant.phoneNumber, participant.phone, participant.number] : [])]
+  return [target, ...(participant ? [participant.id, participant.jid, participant.lid, participant.participantAlt, participant.phoneNumber, participant.phone, participant.number] : [])]
     .filter(Boolean)
     .map(normalizePremiumJid);
 }
@@ -1202,7 +1210,7 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
   if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode gerenciar usuários Premium.');
   if (['listpremium', 'listprem'].includes(command)) {
     const users = await getPremiumUsers();
-    return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((entry, i) => `${i + 1}. ${entry.name || 'Sem nome'}\n   📱 ${formatPremiumJid(entry.jid)}`)].join('\n\n') : 'ℹ️ Não há usuários Premium cadastrados.');
+    return send(sock, from, users.length ? ['💎 *USUÁRIOS PREMIUM*', '', ...users.map((entry, i) => `${i + 1}. ${entry.name || 'Sem nome'}\n   📱 ${formatPremiumEntry(entry)}`)].join('\n\n') : 'ℹ️ Não há usuários Premium cadastrados.');
   }
   const removed = ['delpremium', 'delprem'].includes(command);
   if (removed && !from.endsWith('@g.us') && /^\d{1,3}$/.test(String(args[0] || ''))) {
@@ -1211,7 +1219,7 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
     const selected = users[index - 1];
     if (!selected) return send(sock, from, users.length ? `⚠️ Não existe usuário Premium na posição ${index}. Use ${prefix}listpremium para consultar a lista.` : 'ℹ️ Não há usuários Premium cadastrados.');
     await removePremiumUser(selected.jid, selected.aliases);
-    return send(sock, from, `✅ Usuário Premium removido da posição ${index}: ${selected.name || 'Sem nome'}\n📱 ${formatPremiumJid(selected.jid)}`);
+    return send(sock, from, `✅ Usuário Premium removido da posição ${index}: ${selected.name || 'Sem nome'}\n📱 ${formatPremiumEntry(selected)}`);
   }
   const target = targetFromMessage(message, args);
   if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
