@@ -258,6 +258,16 @@ function targetFromMessage(message, args = []) {
   return normalizedNumber ? `${normalizedNumber}@s.whatsapp.net` : null;
 }
 
+function explicitPhoneFromArgs(args = []) {
+  const phoneParts = [];
+  for (const arg of args) {
+    if (!/^[+\d().\-\s]+$/.test(String(arg))) break;
+    phoneParts.push(String(arg));
+  }
+  const number = phoneParts.join('').replace(/\D/g, '');
+  return /^\d{8,15}$/.test(number) ? `${number}@s.whatsapp.net` : null;
+}
+
 async function send(sock, jid, text, options = {}) {
   return sock.sendMessage(jid, { text, ...options });
 }
@@ -1429,7 +1439,10 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
       ? `✅ Todos os usuários Premium foram removidos.\n👥 Total removido: ${removedCount}`
       : 'ℹ️ Não há usuários Premium cadastrados para remover.');
   }
-  const target = targetFromMessage(message, args);
+  // Quando o dono digita um telefone, ele é a fonte de verdade. Isso evita
+  // que um identificador @lid recebido pelo WhatsApp substitua o número ao
+  // salvar ou ao recarregar o premium.json depois de um reinício.
+  const target = explicitPhoneFromArgs(args) || targetFromMessage(message, args);
   if (!target) return send(sock, from, `Use ${prefix}${command} @pessoa, respondendo à mensagem dela ou informando o número. Para salvar o nome no privado: número Nome ou número | Nome.`);
   const storageTarget = premiumStorageJid(target, metadata);
   if (isOwner(storageTarget) || isOwner(target)) return send(sock, from, 'ℹ️ O dono principal já possui acesso total.');
