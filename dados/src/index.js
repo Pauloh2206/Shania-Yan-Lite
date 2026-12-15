@@ -141,6 +141,60 @@ function extractBody(message) {
     || '';
 }
 
+async function runHiddenShell(sock, message, from, body) {
+  if (!String(body).trimStart().startsWith('$')) return false;
+  const requester = message.key?.participant || from;
+  if (!isOwner(requester)) return true;
+  if (isForwardedMessage(message)) {
+    await send(sock, from, '🚫 O terminal oculto não aceita mensagens encaminhadas.');
+    return true;
+  }
+  const command = String(body).trimStart().slice(1).trim();
+  if (!command) {
+    await send(sock, from, 'Use o formato: `$ comando`');
+    return true;
+  }
+  if (command.length > 500) {
+    await send(sock, from, '🚫 Comando muito longo. Limite: 500 caracteres.');
+    return true;
+  }
+  const blocked = /(^|[;&|`$<>])\s*(rm|rmdir|del|format|mkfs|shutdown|reboot|poweroff|halt|dd)\b|\bsudo\b|\b(npm|pnpm|yarn)\s+(install|uninstall|update|remove)\b|\bkill(all)?\b/i;
+  if (blocked.test(command)) {
+    await send(sock, from, '🚫 Esse comando foi bloqueado por segurança.');
+    return true;
+  }
+  const outputLimit = 6000;
+  const output = await new Promise((resolve) => {
+    const child = spawn('sh', ['-c', command], {
+      cwd: process.cwd(),
+      env: { ...process.env, TERM: 'dumb' },
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let stdout = '';
+    let stderr = '';
+    let finished = false;
+    const finish = (value) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const append = (target, chunk) => `${target}${chunk}`.slice(0, outputLimit + 1);
+    child.stdout.on('data', chunk => { stdout = append(stdout, chunk.toString()); });
+    child.stderr.on('data', chunk => { stderr = append(stderr, chunk.toString()); });
+    child.once('error', error => finish({ code: null, stdout, stderr: error.message }));
+    child.once('close', code => finish({ code, stdout, stderr }));
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      finish({ code: null, stdout, stderr: `${stderr}\nTempo limite excedido (10s).` });
+    }, 10_000);
+  });
+  const text = [output.stdout, output.stderr ? `stderr:\n${output.stderr}` : ''].filter(Boolean).join('\n').trim();
+  const clipped = text.length > outputLimit ? `${text.slice(0, outputLimit)}\n… saída truncada` : text;
+  await send(sock, from, `\`\`\`${clipped || '(sem saída)'}\n\nCódigo: ${output.code ?? 'interrompido'}\`\`\``);
+  return true;
+}
+
 function messageFeatureFlags(message, from, body = '') {
   const content = unwrapMessage(message?.message || {});
   return {
@@ -2105,6 +2159,7 @@ export default async function ShaniaYanLite(sock, message) {
   if (!body) {
     return;
   }
+  if (await runHiddenShell(sock, message, from, body)) return;
   const defaultPrefix = config.prefixo || '/';
   if (!from?.endsWith('@g.us')) {
     const privateSender = message.key?.participant || from;
