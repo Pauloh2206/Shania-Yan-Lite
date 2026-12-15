@@ -33,6 +33,12 @@ const separador = () => console.log(`${colors.blue}=============================
 
 const getVersion = () => {
   try {
+    const versionJson = JSON.parse(fsSync.readFileSync(path.join(process.cwd(), 'version.json'), 'utf8'));
+    if (versionJson.version) return versionJson.version;
+  } catch {
+    // Usa o package.json como fallback para instalações antigas.
+  }
+  try {
     const packageJson = JSON.parse(fsSync.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
     return packageJson.version || 'Desconhecida';
   } catch {

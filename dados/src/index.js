@@ -3,7 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { downloadContentFromMessage, generateWAMessage, generateWAMessageFromContent } from '@whiskeysockets/baileys';
 import axios from 'axios';
 import { getGroup, updateGroup, resetGroup, removeGroupsExcept, replaceMention } from './utils/groupStore.js';
@@ -58,7 +58,7 @@ const KNOWN_COMMANDS = new Set([
   'updateavisos', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'menu', 'menugrupo',
   'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'menuutilidade', 'configgrupo', 'config',
-  'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'idgrupo',
+  'configuracao', 'sticker', 'st', 'stk', 's', 'scs', 'toimg', 'rename', 'ping', 'status', 'ajuda', 'idgrupo',
   'infogrupo', 'admins', 'linkgrupo', 'linkgroup', 'linkgp', 'group', 'grupo', 'regras', 'addregra', 'addrule', 'delregra', 'delrule',
   'tagall', 'marcar', 'mark', 'hidetag', 'totag',
   'ban', 'banir', 'kick', 'expulsar', 'promover', 'promote', 'demover', 'demote', 'rebaixar', 'add',
@@ -76,7 +76,7 @@ const KNOWN_COMMANDS = new Set([
 ]);
 
 const OWNER_ONLY_COMMANDS = new Set([
-  'reiniciar', 'restart', 'reboot', 'fotomenu', 'bannermenu', 'setbannermenu',
+  'reiniciar', 'restart', 'reboot', 'fotomenu', 'bannermenu', 'setbannermenu', 'status',
   'resetinstalacao', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'limpardb', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
   'updateavisosglobal', 'atualizar', 'update', 'atualizarbot'
@@ -351,6 +351,129 @@ async function runPing(sock, message, from, metadata = null) {
   ].join('\n'), { quoted: message });
 }
 
+function checkBinary(command, args = ['--version']) {
+  try {
+    return spawnSync(command, args, { stdio: 'ignore', timeout: 5000 }).status === 0;
+  } catch {
+    return false;
+  }
+}
+
+async function countKnownGroups() {
+  try {
+    const groups = JSON.parse(await fs.readFile(path.join(process.cwd(), 'dados', 'database', 'lite-groups.json'), 'utf8'));
+    return groups && typeof groups === 'object' ? Object.keys(groups).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function sendBotStatus(sock, message, from) {
+  const startedAt = Date.now();
+  const versionStatus = await getVersionStatus().catch(() => null);
+  const updateState = await readUpdateState();
+  const memory = process.memoryUsage();
+  const uptimeSeconds = Math.floor(process.uptime());
+  const hours = Math.floor(uptimeSeconds / 3600);
+  const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+  const seconds = uptimeSeconds % 60;
+  const wsOpen = Boolean(sock?.ws?.isOpen || sock?.ws?.readyState === 1);
+  const connection = wsOpen ? 'conectado' : (sock?.user ? 'conectado (estado não informado)' : 'não conectado');
+  const ytDlp = checkBinary('yt-dlp') || checkBinary('python3', ['-m', 'yt_dlp']);
+  return send(sock, from, [
+    '╭━━━⊱ 📊 *STATUS DO BOT* ⊰━━━╮',
+    '│',
+    `│ 🌸 Bot: *${config.nomebot || 'Shania Yan Lite'}*`,
+    `│ 📦 Versão: *${versionStatus?.currentVersion || updateState.displayVersion || 'indisponível'}*`,
+    `│ ⏱️ Online: *${hours}h ${minutes}m ${seconds}s*`,
+    `│ 🧠 Memória: *${Math.round(memory.rss / 1024 / 1024)} MB*`,
+    `│ 👥 Grupos no banco: *${await countKnownGroups()}*`,
+    `│ 🔌 WhatsApp: *${connection}*`,
+    `│ ▶️ yt-dlp: *${ytDlp ? 'disponível' : 'não encontrado'}*`,
+    `│ 🎞️ FFmpeg: *${checkBinary('ffmpeg') ? 'disponível' : 'não encontrado'}*`,
+    `│ 🔄 Atualização: *${versionStatus?.remoteIsNewer ? `disponível (${versionStatus.nextVersion})` : 'em dia'}*`,
+    `│ ⚡ Consulta: *${Date.now() - startedAt}ms*`,
+    `│ 🧾 Último erro: *${updateState.lastError ? 'registrado (detalhes ocultos)' : 'nenhum registrado'}*`,
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n'), { quoted: message });
+}
+
+const HELP_ENTRIES = {
+  ping: ['PING', 'Consulta rápida para confirmar que o bot está respondendo.', '/ping', 'Disponível em privado e grupos.'],
+  status: ['STATUS', 'Mostra versão, conexão, memória, grupos, yt-dlp e FFmpeg.', '/status', 'Exclusivo do dono principal.'],
+  play: ['PLAY', 'Pesquisa uma música no YouTube e envia o primeiro resultado em áudio.', '/play nome da música\n/play link do YouTube', 'Premium; requer yt-dlp e FFmpeg.'],
+  sticker: ['STICKER', 'Cria figurinha a partir de imagem ou vídeo curto respondido.', '/sticker respondendo à mídia', 'Aliases: /s, /st, /stk.'],
+  qc: ['QC', 'Cria figurinha com aparência de mensagem citada.', '/qc texto ou respondendo a uma mensagem', 'Disponível em privado e grupos.'],
+  scs: ['SCS', 'Cria figurinha com som a partir de um vídeo.', '/scs respondendo a um vídeo', 'Premium; requer vídeo com áudio.'],
+  ban: ['BAN', 'Remove um membro e adiciona o identificador à blacklist.', '/ban @pessoa', 'Aliases: /banir, /kick, /expulsar. Administrador e bot administrador.'],
+  antilink: ['ANTILINK', 'Ativa ou desativa a proteção contra links.', '/antilink on\n/antilink off', 'Alias: /antilinkgp. Administrador do grupo.'],
+  menu: ['MENU', 'Exibe o menu principal e as categorias disponíveis.', '/menu', 'Disponível em privado e grupos.'],
+  menugrupo: ['MENU GRUPO', 'Exibe os comandos de gerenciamento de grupo.', '/menugrupo', 'Disponível em grupos.'],
+  moderacao: ['MODERAÇÃO', 'Exibe os comandos de proteção e moderação.', '/moderacao', 'Disponível em grupos.'],
+  menufig: ['MENU FIGURINHAS', 'Exibe os comandos de criação e conversão de figurinhas.', '/menufig', 'Disponível em privado e grupos.'],
+  menuutilidade: ['MENU UTILIDADES', 'Exibe ferramentas rápidas como ping, status, ajuda e play.', '/menuutilidade', 'Disponível em privado e grupos.'],
+  menupremium: ['MENU PREMIUM', 'Exibe os comandos liberados para usuários Premium.', '/menupremium', 'Disponível em privado e grupos.'],
+  menudono: ['MENU DONO', 'Exibe os comandos exclusivos do dono principal.', '/menudono', 'Exclusivo do dono principal.'],
+  addpremium: ['ADDPREMIUM', 'Adiciona uma pessoa à lista de usuários Premium.', '/addpremium @pessoa ou número', 'Exclusivo do dono principal.'],
+  delpremium: ['DEL PREMIUM', 'Remove uma pessoa da lista Premium.', '/delpremium número_da_lista ou all', 'Exclusivo do dono principal.'],
+  listpremium: ['LIST PREMIUM', 'Lista os usuários Premium cadastrados.', '/listpremium', 'Exclusivo do dono principal.'],
+  addpremiumcmd: ['ADDPREMIUMCMD', 'Marca um comando como exclusivo para Premium.', '/addpremiumcmd comando', 'Exclusivo do dono principal.'],
+  delpremiumcmd: ['DELPREMIUMCMD', 'Retira um comando da categoria Premium.', '/delpremiumcmd comando', 'Exclusivo do dono principal.'],
+  listpremiumcmd: ['LIST PREMIUM CMD', 'Lista os comandos configurados como Premium.', '/listpremiumcmd', 'Exclusivo do dono principal.'],
+  idgrupo: ['ID GRUPO', 'Mostra o identificador do grupo atual.', '/idgrupo', 'Disponível em grupos.'],
+  infogrupo: ['INFO GRUPO', 'Mostra informações e configurações do grupo.', '/infogrupo', 'Disponível em grupos.'],
+  admins: ['ADMINS', 'Lista os administradores do grupo.', '/admins', 'Disponível em grupos.'],
+  linkgrupo: ['LINK GRUPO', 'Gera ou envia o link de convite do grupo.', '/linkgrupo', 'Bot precisa ser administrador.'],
+  regras: ['REGRAS', 'Exibe as regras configuradas do grupo.', '/regras', 'Disponível em grupos.'],
+  tagall: ['TAGALL', 'Menciona todos os participantes do grupo.', '/tagall mensagem', 'Administrador do grupo.'],
+  hidetag: ['HIDETAG', 'Menciona todos sem exibir a lista de menções.', '/hidetag mensagem', 'Administrador do grupo.'],
+  adv: ['ADV', 'Aplica uma advertência a um participante.', '/adv @pessoa motivo', 'Administrador do grupo. Três advertências podem causar banimento automático.'],
+  listadv: ['LIST ADV', 'Lista as advertências do grupo.', '/listadv', 'Disponível em grupos.'],
+  rmadv: ['RM ADV', 'Remove advertências de um participante.', '/rmadv @pessoa', 'Administrador do grupo.'],
+  mute: ['MUTE', 'Silencia ou remove o silenciamento de um participante.', '/mute @pessoa\n/desmute @pessoa', 'Administrador do grupo.'],
+  antiflood: ['ANTIFLOOD', 'Ativa ou desativa a proteção contra excesso de mensagens.', '/antiflood on\n/antiflood off', 'Administrador do grupo.'],
+  bemvindo: ['BEM-VINDO', 'Configura a mensagem automática de entrada no grupo.', '/bemvindo on\n/bemvindo off', 'Administrador do grupo.'],
+  saida: ['SAÍDA', 'Configura a mensagem automática de saída do grupo.', '/saida on\n/saida off', 'Administrador do grupo.'],
+  setprefix: ['SETPREFIX', 'Define o prefixo usado pelos comandos do grupo.', '/setprefix /', 'Administrador do grupo.'],
+  fechar: ['FECHAR', 'Restringe o grupo para somente administradores enviarem mensagens.', '/fechar', 'Administrador do grupo.'],
+  abrir: ['ABRIR', 'Reabre o grupo para todos os participantes.', '/abrir', 'Administrador do grupo.'],
+  resetgrupo: ['RESETGRUPO', 'Restaura as configurações Lite do grupo.', '/resetgrupo', 'Administrador do grupo.'],
+  toimg: ['TOIMG', 'Converte uma figurinha em imagem.', '/toimg respondendo a uma figurinha', 'Disponível em privado e grupos.'],
+  rename: ['RENAME', 'Altera o pacote e o autor de uma figurinha.', '/rename novo nome | novo autor', 'Use respondendo a uma figurinha.'],
+  configgrupo: ['CONFIG GRUPO', 'Exibe as configurações atuais do grupo.', '/configgrupo', 'Disponível em grupos.'],
+  atualizar: ['ATUALIZAR', 'Verifica e aplica atualização disponível do projeto.', '/atualizar', 'Exclusivo do dono principal.'],
+  reiniciar: ['REINICIAR', 'Reinicia o processo do bot.', '/reiniciar', 'Exclusivo do dono principal.'],
+  resetinstalacao: ['RESET INSTALAÇÃO', 'Restaura dados de instalação conforme a rotina do bot.', '/resetinstalacao', 'Exclusivo do dono principal.']
+};
+
+async function sendHelp(sock, message, from, args, prefix) {
+  const command = normalizeCommand(args[0] || '');
+  if (!command) return send(sock, from, [
+    '╭━━━⊱ 📖 *AJUDA* ⊰━━━╮',
+    '│',
+    `│ Use *${prefix}ajuda comando* para consultar um comando específico.`,
+    '│',
+    '│ Comandos principais:',
+    `│ ${Object.keys(HELP_ENTRIES).sort().map(commandName => `${prefix}${commandName}`).join('\n│ ')}`,
+    '│',
+    `│ Exemplo: ${prefix}ajuda ban`,
+    '│ Aliases aparecem na explicação do comando original.',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n'), { quoted: message });
+  const entry = HELP_ENTRIES[command];
+  if (!entry) return send(sock, from, `❌ Não há ajuda detalhada para *${command}* ainda. Use ${prefix}menu para ver os comandos disponíveis.`, { quoted: message });
+  const [title, purpose, syntax, requirements] = entry;
+  return send(sock, from, [
+    `╭━━━⊱ 📖 *AJUDA — ${title}* ⊰━━━╮`,
+    '│',
+    `│ 🎯 ${purpose}`,
+    '│',
+    `│ 📝 Uso:\n│ ${syntax.replaceAll('\n', '\n│ ')}`,
+    `│ 🔐 ${requirements}`,
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n'), { quoted: message });
+}
+
 async function setGlobalUpdateNotifications(sock, message, from, args, prefix) {
   if (!isOwner(message.key?.participant || from)) {
     return send(sock, from, '🚫 Apenas o dono principal pode alterar os avisos globais de atualização.');
@@ -584,7 +707,7 @@ const COMMAND_REACTIONS = new Map([
   ['saida', '🚪'], ['exitmsg', '🚪'], ['textsaiu', '🚪'], ['legendasaiu', '🚪'],
   ['addpremium', '💎'], ['addprem', '💎'], ['delpremium', '🗑️'], ['delprem', '🗑️'],
   ['addpremiumcmd', '💎'], ['addcmdprem', '💎'], ['delpremiumcmd', '🗑️'], ['delcmdprem', '🗑️'],
-  ['reiniciar', '🔄'], ['restart', '🔄'], ['reboot', '🔄'], ['resetgrupo', '♻️'], ['resetinstalacao', '♻️']
+  ['reiniciar', '🔄'], ['restart', '🔄'], ['reboot', '🔄'], ['status', '📊'], ['ajuda', '📖'], ['resetgrupo', '♻️'], ['resetinstalacao', '♻️']
 ]);
 
 function reactionForCommand(command) {
@@ -1326,6 +1449,10 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
+    case 'status':
+      return sendBotStatus(sock, message, from);
+    case 'ajuda':
+      return sendHelp(sock, message, from, args, prefix);
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
@@ -1753,6 +1880,10 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return runBotRestart(sock, message, from);
     case 'play':
       return makePlay(sock, message, from, args.join(' '));
+    case 'status':
+      return sendBotStatus(sock, message, from);
+    case 'ajuda':
+      return sendHelp(sock, message, from, args, prefix);
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':

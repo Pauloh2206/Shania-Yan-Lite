@@ -198,7 +198,9 @@ export async function configMenu(prefix = '/') {
 export async function utilityMenu(prefix = '/') {
   return categoryMenu('🧰', 'UTILIDADES', [
     '*FERRAMENTAS RÁPIDAS*',
-    `🏓 *${prefix}ping* — status do bot`,
+    `🏓 *${prefix}ping* — status rápido do bot`,
+    `📊 *${prefix}status* — diagnóstico detalhado (dono)`,
+    `📖 *${prefix}ajuda [comando]* — manual e exemplos`,
     `🎵 *${prefix}play música* — áudio do YouTube (Premium)`,
     '',
     '*Play e SCS são comandos Premium configuráveis pelo dono.*'
