@@ -1367,6 +1367,7 @@ function formatPremiumJid(jid = '') {
 }
 
 function formatPremiumEntry(entry = {}) {
+  if (entry.phone) return String(entry.phone);
   const identifiers = [entry.jid, ...(Array.isArray(entry.aliases) ? entry.aliases : [])].filter(Boolean);
   const phone = identifiers
     .map(normalizePremiumJid)
@@ -1450,7 +1451,7 @@ async function managePremiumUser(sock, message, from, args, prefix, command, req
   const aliases = premiumParticipantAliases(target, metadata);
   const changed = removed
     ? await removePremiumUser(storageTarget, aliases)
-    : await addPremiumUser(storageTarget, name, aliases);
+    : await addPremiumUser(storageTarget, name, aliases, explicitPhoneFromArgs(args));
   return send(sock, from, changed ? `${removed ? '✅ Usuário removido do Premium' : '✅ Usuário adicionado ao Premium'}: ${mention(target)}` : `ℹ️ Este usuário ${removed ? 'não está cadastrado como Premium' : 'já é Premium'}.`, { mentions: [target] });
 }
 

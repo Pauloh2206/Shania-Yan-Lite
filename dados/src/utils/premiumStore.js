@@ -10,6 +10,10 @@ const canonicalJid = (jid = '') => {
   const normalized = String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
   return /^\d{8,15}$/.test(normalized) ? `${normalized}@s.whatsapp.net` : normalized;
 };
+const canonicalPhone = (value = '') => {
+  const digits = String(value || '').replace(/\D/g, '');
+  return /^\d{8,15}$/.test(digits) ? digits : '';
+};
 const normalizeCommand = (command = '') => String(command).trim().toLowerCase().replace(/^\//, '');
 const validCommand = (command) => /^[a-z0-9][a-z0-9_-]*$/.test(command);
 
@@ -19,15 +23,18 @@ function normalize(value = {}) {
     const jid = canonicalJid(typeof entry === 'string' ? entry : entry?.jid);
     if (!jid) continue;
     const name = String(typeof entry === 'string' ? '' : entry?.name || '').trim().slice(0, 80);
+    const phone = canonicalPhone(typeof entry === 'string' ? '' : entry?.phone || entry?.number)
+      || (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@c.us') ? canonicalPhone(jid) : '');
     const aliases = [...new Set((Array.isArray(entry?.aliases) ? entry.aliases : [])
       .map(canonicalJid)
       .filter((alias) => alias && alias !== jid))];
     const existing = users.find((item) => item.jid === jid);
     if (existing) {
       if (!existing.name && name) existing.name = name;
+      if (!existing.phone && phone) existing.phone = phone;
       existing.aliases = [...new Set([...existing.aliases, ...aliases])];
     } else {
-      users.push({ jid, name, aliases });
+      users.push({ jid, phone, name, aliases });
     }
   }
   const commands = [...new Set([
@@ -69,11 +76,13 @@ export async function isPremiumUser(jids = []) {
   return candidates.some((jid) => data.users.some((entry) => entry.jid === jid || entry.aliases.includes(jid)));
 }
 
-export async function addPremiumUser(jid, name = '', aliases = []) {
+export async function addPremiumUser(jid, name = '', aliases = [], phone = '') {
   const normalized = canonicalJid(jid);
   if (!normalized) return false;
   const data = await load();
   const cleanName = String(name || '').trim().slice(0, 80);
+  const cleanPhone = canonicalPhone(phone)
+    || ((normalized.endsWith('@s.whatsapp.net') || normalized.endsWith('@c.us')) ? canonicalPhone(normalized) : '');
   const cleanAliases = [...new Set(aliases.map(canonicalJid).filter((alias) => alias && alias !== normalized))];
   const existing = data.users.find((entry) => entry.jid === normalized
     || [entry.jid, ...entry.aliases].some((item) => cleanAliases.includes(item)));
@@ -82,12 +91,13 @@ export async function addPremiumUser(jid, name = '', aliases = []) {
       .filter((alias) => alias !== normalized);
     if ((!cleanName || existing.name === cleanName) && mergedAliases.length === existing.aliases.length) return false;
     if (cleanName) existing.name = cleanName;
+    if (cleanPhone) existing.phone = cleanPhone;
     existing.jid = normalized;
     existing.aliases = mergedAliases;
     await save();
     return true;
   }
-  data.users.push({ jid: normalized, name: cleanName, aliases: cleanAliases });
+  data.users.push({ jid: normalized, phone: cleanPhone, name: cleanName, aliases: cleanAliases });
   await save();
   return true;
 }
