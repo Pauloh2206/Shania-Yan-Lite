@@ -448,20 +448,44 @@ const HELP_ENTRIES = {
 
 async function sendHelp(sock, message, from, args, prefix) {
   const command = normalizeCommand(args[0] || '');
+  const allCommands = [...KNOWN_COMMANDS].sort();
+  const genericHelp = (name) => {
+    const ownerOnly = OWNER_ONLY_COMMANDS.has(name);
+    const premium = ['play', 'scs'].includes(name);
+    const groupOnly = ['grupo', 'group', 'menu', 'menugrupo', 'grupomenu', 'moderacao', 'menumod', 'menufig', 'menusticker', 'menuutilidade', 'configgrupo', 'config', 'configuracao'].includes(name)
+      || ['grupo', 'group', 'gp', 'grupo'].some(part => name.includes(part));
+    const purpose = name.startsWith('menu') || name.endsWith('menu')
+      ? 'Exibe a categoria de comandos relacionada.'
+      : name.startsWith('anti')
+        ? 'Configura ou consulta uma proteção automática do bot.'
+        : name.includes('premium') || name.includes('prem')
+          ? 'Gerencia usuários ou comandos da categoria Premium.'
+          : name.startsWith('set') || name.startsWith('config')
+            ? 'Configura uma opção do bot ou do grupo.'
+            : 'Executa a função correspondente a este comando.';
+    const requirements = ownerOnly
+      ? 'Exclusivo do dono principal.'
+      : premium
+        ? 'Requer acesso Premium; o dono também pode usar.'
+        : groupOnly
+          ? 'Use em um grupo; algumas ações exigem administrador.'
+          : 'Disponível em privado e grupos, conforme o contexto.';
+    return [name.toUpperCase(), purpose, `${prefix}${name} [opções]`, requirements];
+  };
   if (!command) return send(sock, from, [
     '╭━━━⊱ 📖 *AJUDA* ⊰━━━╮',
     '│',
     `│ Use *${prefix}ajuda comando* para consultar um comando específico.`,
     '│',
-    '│ Comandos principais:',
-    `│ ${Object.keys(HELP_ENTRIES).sort().map(commandName => `${prefix}${commandName}`).join('\n│ ')}`,
+    '│ Todos os comandos reconhecidos:',
+    `│ ${allCommands.map(commandName => `${prefix}${commandName}`).join('\n│ ')}`,
     '│',
     `│ Exemplo: ${prefix}ajuda ban`,
     '│ Aliases aparecem na explicação do comando original.',
     '╰━━━━━━━━━━━━━━━━━━━━╯'
   ].join('\n'), { quoted: message });
-  const entry = HELP_ENTRIES[command];
-  if (!entry) return send(sock, from, `❌ Não há ajuda detalhada para *${command}* ainda. Use ${prefix}menu para ver os comandos disponíveis.`, { quoted: message });
+  if (!KNOWN_COMMANDS.has(command)) return send(sock, from, `❌ O comando *${command}* não está cadastrado no bot. Use ${prefix}ajuda para ver a lista completa.`, { quoted: message });
+  const entry = HELP_ENTRIES[command] || genericHelp(command);
   const [title, purpose, syntax, requirements] = entry;
   return send(sock, from, [
     `╭━━━⊱ 📖 *AJUDA — ${title}* ⊰━━━╮`,
