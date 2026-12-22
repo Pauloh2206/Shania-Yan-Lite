@@ -1268,9 +1268,9 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
   }
 
   const targetVersion = versionStatus.nextVersion;
-  const changelogText = versionStatus.changelog.length
-    ? `\n\n📝 *Alterações:*\n${versionStatus.changelog.map((item) => `• ${item}`).join('\n')}`
-    : '';
+  if (versionStatus.changelog.length) {
+    console.log(`[UPDATE] Alterações internas:\n${versionStatus.changelog.map((item) => `- ${item}`).join('\n')}`);
+  }
   let progressMessage;
   let progressTimer;
   let progressFrame = 0;
@@ -1359,7 +1359,7 @@ async function runGithubUpdate(sock, message, from, args, prefix) {
     updateStarting = false;
     updateProcess = null;
     if (code === 0) {
-      await editProgress(`✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*${changelogText}\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
+      await editProgress(`✅ *ATUALIZAÇÃO CONCLUÍDA COM SUCESSO!*\n\n🎉 Versão instalada: *${targetVersion}*\n\n🔊 Patch SCS preparado.\n\n🔄 Reiniciando automaticamente em 3 segundos...`);
       setTimeout(async () => {
         await send(sock, from, '🔄 Reiniciando agora...').catch(() => {});
         setTimeout(() => process.exit(0), 1000);
