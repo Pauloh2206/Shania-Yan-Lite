@@ -72,14 +72,14 @@ const KNOWN_COMMANDS = new Set([
   'setregras', 'setprefix', 'setname', 'setdesc', 'addparceria', 'addpartnership', 'delparceria', 'delpartnership', 'parcerias', 'partnerships', 'div', 'divulgar', 'setdiv',
   'fechar', 'fechargrupo', 'closegp', 'fechargp',
   'abrir', 'abrirgrupo', 'opengp', 'abrirgp', 'resetgrupo',
-  'resetinstalacao', 'natal'
+  'resetinstalacao', 'natal', 'anonovo'
 ]);
 
 const OWNER_ONLY_COMMANDS = new Set([
   'reiniciar', 'restart', 'reboot', 'fotomenu', 'bannermenu', 'setbannermenu', 'status',
   'resetinstalacao', 'addpremium', 'addprem', 'delpremium', 'delprem', 'listpremium', 'listprem', 'addpremiumcmd', 'addcmdprem', 'delpremiumcmd', 'delcmdprem', 'listpremiumcmd', 'listcmdprem',
   'limpardb', 'avisoupdateglobal', 'atualizacaoglobal', 'notificacaoatualizacaoglobal',
-  'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'natal'
+  'updateavisosglobal', 'atualizar', 'update', 'atualizarbot', 'natal', 'anonovo'
 ]);
 function isOwner(jid = '') {
   const ownerConfig = getOwnerConfig();
@@ -608,6 +608,8 @@ const MENU_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
 const PRIVATE_MENU_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'private-menu.mp4');
 const NATAL_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'natal-loop.mp4');
 const NATAL_REMINDER_PATH = path.join(process.cwd(), 'dados', 'database', 'natal-reminder.json');
+const ANO_NOVO_MEDIA_PATH = path.join(process.cwd(), 'dados', 'src', '.assets', 'anonovo-loop.mp4');
+const ANO_NOVO_REMINDER_PATH = path.join(process.cwd(), 'dados', 'database', 'anonovo-reminder.json');
 const GROUP_EVENT_MEDIA_DIR = path.join(process.cwd(), 'dados', 'database', 'group-event-media');
 const GROUP_EVENT_MEDIA_EXTENSIONS = ['mp4', 'gif', 'jpg', 'jpeg', 'png'];
 
@@ -789,6 +791,125 @@ async function configureNatalReminder(sock, message, from, args) {
   const destination = from.endsWith('@g.us') ? 'este grupo' : 'todos os grupos';
   return send(sock, from, [
     '✅ *LEMBRETE DE NATAL PROGRAMADO*',
+    '',
+    `📅 Data e horário: *${formatNatalDate(parsed.iso)}*`,
+    `📍 Destino: ${destination}`,
+    '🧪 Modo: teste',
+    '',
+    'O vídeo será enviado uma única vez no horário definido.'
+  ].join('\n'));
+}
+
+async function readAnoNovoReminder() {
+  try {
+    const value = JSON.parse(await fs.readFile(ANO_NOVO_REMINDER_PATH, 'utf8'));
+    return value && typeof value === 'object' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeAnoNovoReminder(value) {
+  await fs.mkdir(path.dirname(ANO_NOVO_REMINDER_PATH), { recursive: true });
+  await fs.writeFile(ANO_NOVO_REMINDER_PATH, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+async function sendAnoNovoReminder(sock, reminder) {
+  const buffer = await fs.readFile(ANO_NOVO_MEDIA_PATH);
+  const isGlobal = reminder.mode === 'global';
+  const isGroup = isGlobal || reminder.target.endsWith('@g.us');
+  const name = String(reminder.recipientName || getOwnerConfig().nomedono || 'Paulo').trim();
+  const dateLabel = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo'
+  }).format(new Date(reminder.scheduledAt));
+  const caption = [
+    '╭━━━⊱ 🎆 *FELIZ ANO NOVO* ⊰━━━╮',
+    '',
+    `✨ Olá, ${isGroup ? 'pessoal!' : `*${name}!*`}`,
+    '',
+    'Que o novo ano traga paz,',
+    'saúde, conquistas e alegria! 🥂',
+    '',
+    `📅 *${dateLabel}*`,
+    '🌸 *Shania Yan Lite*',
+    '',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
+  ].join('\n');
+  const targets = isGlobal
+    ? Object.keys(await sock.groupFetchAllParticipating())
+    : [reminder.target];
+  if (!targets.length) throw new Error('Nenhum grupo disponível para o envio.');
+  let sentCount = 0;
+  for (const target of targets) {
+    try {
+      await sock.sendMessage(target, {
+        video: buffer,
+        caption,
+        gifPlayback: true,
+        mimetype: 'video/mp4'
+      });
+      sentCount += 1;
+    } catch (error) {
+      console.error(`[ANO NOVO] Falha ao enviar para ${target}: ${error.message}`);
+    }
+  }
+  if (!sentCount) throw new Error('Nenhum envio foi concluído.');
+  console.log(`[ANO NOVO] GIF enviado para ${sentCount} grupo(s).`);
+}
+
+let anoNovoSchedulerBusy = false;
+async function checkAnoNovoReminder(sock) {
+  if (anoNovoSchedulerBusy) return;
+  const reminder = await readAnoNovoReminder();
+  if (!reminder?.enabled || reminder.sent || !reminder.scheduledAt) return;
+  if (Date.now() < new Date(reminder.scheduledAt).getTime()) return;
+  anoNovoSchedulerBusy = true;
+  try {
+    await sendAnoNovoReminder(sock, reminder);
+    await fs.rm(ANO_NOVO_REMINDER_PATH, { force: true });
+    console.log(`[ANO NOVO] Lembrete enviado no destino: ${reminder.target}.`);
+  } catch (error) {
+    console.error(`[ANO NOVO] Falha ao enviar lembrete: ${error.message}`);
+  } finally {
+    anoNovoSchedulerBusy = false;
+  }
+}
+
+const anoNovoSchedulerTimer = setInterval(() => {
+  if (natalSchedulerSocket) checkAnoNovoReminder(natalSchedulerSocket).catch((error) => console.error('[ANO NOVO] Erro no agendador:', error.message));
+}, 30_000);
+anoNovoSchedulerTimer.unref?.();
+
+async function configureAnoNovoReminder(sock, message, from, args) {
+  const requester = message.key?.participant || from;
+  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode configurar o lembrete de Ano Novo.');
+  const action = String(args[0] || '').toLowerCase();
+  if (action === 'off') {
+    await fs.rm(ANO_NOVO_REMINDER_PATH, { force: true });
+    return send(sock, from, '✅ Lembrete de Ano Novo desativado.');
+  }
+  if (!action) {
+    const current = await readAnoNovoReminder();
+    return send(sock, from, current?.enabled
+      ? `🎆 Lembrete de Ano Novo programado para *${formatNatalDate(current.scheduledAt)}* (${current.sent ? 'já enviado' : 'aguardando envio'}).`
+      : 'ℹ️ Nenhum lembrete de Ano Novo está programado. Use /anonovo on DD/MM HH:MM.');
+  }
+  if (action !== 'on') return send(sock, from, 'Use /anonovo on DD/MM HH:MM ou /anonovo off.');
+  const parsed = parseNatalDate(args[1], args[2]);
+  if (!parsed || parsed.scheduledAt.getTime() <= Date.now()) return send(sock, from, '❌ Data ou horário inválido. Use uma data futura: /anonovo on 01/01/2027 00:00.');
+  const reminder = {
+    enabled: true,
+    sent: false,
+    mode: from.endsWith('@g.us') ? 'test-group' : 'global',
+    target: from.endsWith('@g.us') ? from : '*',
+    recipientName: String(message.pushName || getOwnerConfig().nomedono || 'Paulo').trim(),
+    scheduledAt: parsed.iso,
+    createdAt: new Date().toISOString()
+  };
+  await writeAnoNovoReminder(reminder);
+  const destination = from.endsWith('@g.us') ? 'este grupo' : 'todos os grupos';
+  return send(sock, from, [
+    '✅ *LEMBRETE DE ANO NOVO PROGRAMADO*',
     '',
     `📅 Data e horário: *${formatNatalDate(parsed.iso)}*`,
     `📍 Destino: ${destination}`,
@@ -1693,6 +1814,8 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
       return sendHelp(sock, message, from, args, prefix);
     case 'natal':
       return configureNatalReminder(sock, message, from, args);
+    case 'anonovo':
+      return configureAnoNovoReminder(sock, message, from, args);
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
@@ -2126,6 +2249,8 @@ async function privateCommandHandler(sock, message, from, command, args, prefix)
       return sendHelp(sock, message, from, args, prefix);
     case 'natal':
       return configureNatalReminder(sock, message, from, args);
+    case 'anonovo':
+      return configureAnoNovoReminder(sock, message, from, args);
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
