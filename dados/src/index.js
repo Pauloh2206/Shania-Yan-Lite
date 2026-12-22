@@ -745,7 +745,7 @@ async function checkNatalReminder(sock) {
   natalSchedulerBusy = true;
   try {
     await sendNatalReminder(sock, reminder);
-    await writeNatalReminder({ ...reminder, sent: true, sentAt: new Date().toISOString() });
+    await fs.rm(NATAL_REMINDER_PATH, { force: true });
     console.log(`[NATAL] Lembrete enviado no destino de teste: ${reminder.target}.`);
   } catch (error) {
     console.error(`[NATAL] Falha ao enviar lembrete: ${error.message}`);
@@ -764,7 +764,7 @@ async function configureNatalReminder(sock, message, from, args) {
   if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode configurar o lembrete de Natal.');
   const action = String(args[0] || '').toLowerCase();
   if (action === 'off') {
-    await writeNatalReminder({ enabled: false, sent: false });
+    await fs.rm(NATAL_REMINDER_PATH, { force: true });
     return send(sock, from, '✅ Lembrete de Natal desativado.');
   }
   if (!action) {
