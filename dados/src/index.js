@@ -694,12 +694,19 @@ function formatNatalDate(iso) {
 async function sendNatalReminder(sock, reminder) {
   const buffer = await fs.readFile(NATAL_MEDIA_PATH);
   const name = String(reminder.recipientName || getOwnerConfig().nomedono || 'Paulo').trim();
+  const dateLabel = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo'
+  }).format(new Date(reminder.scheduledAt));
   const caption = [
     `🎄 *FELIZ NATAL, ${name}!* 🎄`,
     '',
-    'Que este Natal traga muita paz,',
-    'amor, alegria e esperança.',
+    'Que a magia do Natal traga',
+    'paz, amor, saúde e esperança.',
     '',
+    'Que este dia seja cheio de',
+    'alegria junto de quem você ama.',
+    '',
+    `📅 *${dateLabel}*`,
     '🌸 *Shania Yan Lite*'
   ].join('\n');
   return sock.sendMessage(reminder.target, {
