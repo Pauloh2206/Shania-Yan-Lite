@@ -696,7 +696,8 @@ async function sendNatalReminder(sock, reminder) {
   const dateLabel = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo'
   }).format(new Date(reminder.scheduledAt));
-  const isGroup = reminder.target.endsWith('@g.us');
+  const isGlobal = reminder.mode === 'global';
+  const isGroup = isGlobal || reminder.target.endsWith('@g.us');
   const name = String(reminder.recipientName || getOwnerConfig().nomedono || 'Paulo').trim();
   const caption = [
     '╭━━━⊱ 🎄 *FELIZ NATAL* ⊰━━━╮',
@@ -712,29 +713,26 @@ async function sendNatalReminder(sock, reminder) {
     '',
     '╰━━━━━━━━━━━━━━━━━━━━╯'
   ].join('\n');
-  let participants = [];
-  if (isGroup) {
-    const metadata = await sock.groupMetadata(reminder.target);
-    const botIds = new Set([sock.user?.id, sock.user?.jid, sock.user?.lid].filter(Boolean).map(canonicalJid));
-    participants = [...new Set((metadata?.participants || [])
-      .map((participant) => participant.id || participant.jid || participant.lid)
-      .filter(Boolean)
-      .map(canonicalJid)
-      .filter((jid) => !botIds.has(jid)))];
+  const targets = isGlobal
+    ? Object.keys(await sock.groupFetchAllParticipating())
+    : [reminder.target];
+  if (!targets.length) throw new Error('Nenhum grupo disponível para o envio.');
+  let sentCount = 0;
+  for (const target of targets) {
+    try {
+      await sock.sendMessage(target, {
+        video: buffer,
+        caption,
+        gifPlayback: true,
+        mimetype: 'video/mp4'
+      });
+      sentCount += 1;
+    } catch (error) {
+      console.error(`[NATAL] Falha ao enviar para ${target}: ${error.message}`);
+    }
   }
-  await sock.sendMessage(reminder.target, {
-    video: buffer,
-    caption,
-    gifPlayback: true,
-    mimetype: 'video/mp4'
-  });
-  await new Promise((resolve) => setTimeout(resolve, 700));
-  if (!isGroup) return sock.sendMessage(reminder.target, { text: '🎄✨ *Feliz Natal!* ❄️✨' });
-  const mentionText = participants.map((jid) => `@${baseJid(jid).split('@')[0]}`).join(' ');
-  return sock.sendMessage(reminder.target, {
-    text: `🎄✨ *Feliz Natal, pessoal!* ❄️✨${mentionText ? `\n\n${mentionText}` : ''}`,
-    mentions: participants
-  });
+  if (!sentCount) throw new Error('Nenhum envio foi concluído.');
+  console.log(`[NATAL] GIF enviado para ${sentCount} grupo(s).`);
 }
 
 let natalSchedulerSocket = null;
@@ -781,14 +779,14 @@ async function configureNatalReminder(sock, message, from, args) {
   const reminder = {
     enabled: true,
     sent: false,
-    mode: from.endsWith('@g.us') ? 'test-group' : 'test-private',
-    target: from,
+    mode: from.endsWith('@g.us') ? 'test-group' : 'global',
+    target: from.endsWith('@g.us') ? from : '*',
     recipientName: String(message.pushName || getOwnerConfig().nomedono || 'Paulo').trim(),
     scheduledAt: parsed.iso,
     createdAt: new Date().toISOString()
   };
   await writeNatalReminder(reminder);
-  const destination = from.endsWith('@g.us') ? 'este grupo' : 'seu privado';
+  const destination = from.endsWith('@g.us') ? 'este grupo' : 'todos os grupos';
   return send(sock, from, [
     '✅ *LEMBRETE DE NATAL PROGRAMADO*',
     '',
