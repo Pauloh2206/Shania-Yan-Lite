@@ -693,27 +693,47 @@ function formatNatalDate(iso) {
 
 async function sendNatalReminder(sock, reminder) {
   const buffer = await fs.readFile(NATAL_MEDIA_PATH);
-  const name = String(reminder.recipientName || getOwnerConfig().nomedono || 'Paulo').trim();
   const dateLabel = new Intl.DateTimeFormat('pt-BR', {
     day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo'
   }).format(new Date(reminder.scheduledAt));
+  const isGroup = reminder.target.endsWith('@g.us');
+  const name = String(reminder.recipientName || getOwnerConfig().nomedono || 'Paulo').trim();
   const caption = [
-    `🎄 *FELIZ NATAL, ${name}!* 🎄`,
+    '╭━━━⊱ 🎄 *FELIZ NATAL* ⊰━━━╮',
     '',
-    'Que a magia do Natal traga',
-    'paz, amor, saúde e esperança.',
+    `✨ Olá, ${isGroup ? 'pessoal!' : `*${name}!*`}`,
     '',
-    'Que este dia seja cheio de',
-    'alegria junto de quem você ama.',
+    'Que não falte paz, saúde,',
+    '💫 luz e união neste fim de',
+    'ano. Boas festas! 🎁',
     '',
     `📅 *${dateLabel}*`,
-    '🌸 *Shania Yan Lite*'
+    '🌸 *Shania Yan Lite*',
+    '',
+    '╰━━━━━━━━━━━━━━━━━━━━╯'
   ].join('\n');
-  return sock.sendMessage(reminder.target, {
+  let participants = [];
+  if (isGroup) {
+    const metadata = await sock.groupMetadata(reminder.target);
+    const botIds = new Set([sock.user?.id, sock.user?.jid, sock.user?.lid].filter(Boolean).map(canonicalJid));
+    participants = [...new Set((metadata?.participants || [])
+      .map((participant) => participant.id || participant.jid || participant.lid)
+      .filter(Boolean)
+      .map(canonicalJid)
+      .filter((jid) => !botIds.has(jid)))];
+  }
+  await sock.sendMessage(reminder.target, {
     video: buffer,
     caption,
     gifPlayback: true,
     mimetype: 'video/mp4'
+  });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  if (!isGroup) return sock.sendMessage(reminder.target, { text: '🎄✨ *Feliz Natal!* ❄️✨' });
+  const mentionText = participants.map((jid) => `@${baseJid(jid).split('@')[0]}`).join(' ');
+  return sock.sendMessage(reminder.target, {
+    text: `🎄✨ *Feliz Natal, pessoal!* ❄️✨${mentionText ? `\n\n${mentionText}` : ''}`,
+    mentions: participants
   });
 }
 
@@ -728,7 +748,7 @@ async function checkNatalReminder(sock) {
   try {
     await sendNatalReminder(sock, reminder);
     await writeNatalReminder({ ...reminder, sent: true, sentAt: new Date().toISOString() });
-    console.log('[NATAL] Lembrete enviado no privado de teste.');
+    console.log(`[NATAL] Lembrete enviado no destino de teste: ${reminder.target}.`);
   } catch (error) {
     console.error(`[NATAL] Falha ao enviar lembrete: ${error.message}`);
   } finally {
@@ -742,8 +762,8 @@ const natalSchedulerTimer = setInterval(() => {
 natalSchedulerTimer.unref?.();
 
 async function configureNatalReminder(sock, message, from, args) {
-  if (!from || from.endsWith('@g.us')) return send(sock, from, '🎄 O lembrete de Natal, nesta fase de testes, só pode ser configurado no privado do dono.');
-  if (!isOwner(from)) return send(sock, from, '🚫 Apenas o dono principal pode configurar o lembrete de Natal.');
+  const requester = message.key?.participant || from;
+  if (!isOwner(requester)) return send(sock, from, '🚫 Apenas o dono principal pode configurar o lembrete de Natal.');
   const action = String(args[0] || '').toLowerCase();
   if (action === 'off') {
     await writeNatalReminder({ enabled: false, sent: false });
@@ -761,18 +781,19 @@ async function configureNatalReminder(sock, message, from, args) {
   const reminder = {
     enabled: true,
     sent: false,
-    mode: 'test-private',
+    mode: from.endsWith('@g.us') ? 'test-group' : 'test-private',
     target: from,
     recipientName: String(message.pushName || getOwnerConfig().nomedono || 'Paulo').trim(),
     scheduledAt: parsed.iso,
     createdAt: new Date().toISOString()
   };
   await writeNatalReminder(reminder);
+  const destination = from.endsWith('@g.us') ? 'este grupo' : 'seu privado';
   return send(sock, from, [
     '✅ *LEMBRETE DE NATAL PROGRAMADO*',
     '',
     `📅 Data e horário: *${formatNatalDate(parsed.iso)}*`,
-    '📍 Destino: seu privado',
+    `📍 Destino: ${destination}`,
     '🧪 Modo: teste',
     '',
     'O vídeo será enviado uma única vez no horário definido.'
@@ -1673,7 +1694,7 @@ async function commandHandler(sock, message, metadata, group, from, sender, comm
     case 'ajuda':
       return sendHelp(sock, message, from, args, prefix);
     case 'natal':
-      return send(sock, from, '🎄 O lembrete de Natal nesta fase só pode ser configurado no privado do dono.');
+      return configureNatalReminder(sock, message, from, args);
     case 'fotomenu':
     case 'bannermenu':
     case 'setbannermenu':
